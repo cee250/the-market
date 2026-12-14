@@ -17,8 +17,10 @@ function ScrollToTop() {
 /** App shell: sticky header, routed content, footer. */
 export function Layout() {
   const { pathname } = useLocation();
+  const adminLogin = pathname === '/admin/login';
   const isolatedAdmin = pathname.startsWith('/admin') && pathname !== '/admin/login';
   const isolatedVendor = pathname.startsWith('/vendor') && pathname !== '/vendor/login' && pathname !== '/vendor/pending';
+  if (adminLogin) return <div className="min-h-screen bg-slate-950"><ScrollToTop /><Seo /><Outlet /></div>;
   if (isolatedAdmin) return <div className="min-h-screen bg-slate-950"><ScrollToTop /><Seo />{pathname === '/admin' ? <Outlet /> : <AdminNavigation><Outlet /></AdminNavigation>}</div>;
   if (isolatedVendor) return <div className="min-h-screen bg-slate-50"><ScrollToTop /><Seo /><VendorNavigation><Outlet /></VendorNavigation></div>;
   return (

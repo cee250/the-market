@@ -10,12 +10,14 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
+type SessionScope = 'admin' | 'vendor';
+
 export const authApi = {
   register: (name: string, email: string, password: string) => request<AuthResponse>('/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password }) }),
   registerVendor: (input: { name: string; businessName: string; email: string; phone: string; location: string; password: string; confirmPassword: string; termsVersion: string; packageName: string }) => request<AuthResponse>('/auth/register/vendor', { method: 'POST', body: JSON.stringify(input) }),
   login: (email: string, password: string) => request<AuthResponse>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   me: () => request<AuthResponse>('/auth/me'),
-  logout: () => request<unknown>('/auth/logout', { method: 'POST' }).then(() => undefined),
+  logout: (scope?: SessionScope) => request<unknown>('/auth/logout', { method: 'POST', headers: scope ? { 'X-Session-Scope': scope } : {} }).then(() => undefined),
   requestPasswordReset: (email: string) => request<{ message: string }>('/auth/password-reset/request', { method: 'POST', body: JSON.stringify({ email }) }),
   resetPassword: (token: string, password: string) => request<{ message: string }>('/auth/password-reset/confirm', { method: 'POST', body: JSON.stringify({ token, password }) }),
   verifyEmail: (token: string) => request<{ message: string }>('/auth/verify-email', { method: 'POST', body: JSON.stringify({ token }) }),

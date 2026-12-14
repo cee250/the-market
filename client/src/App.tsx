@@ -20,6 +20,7 @@ const WishlistPage = lazy(() => import('./pages/WishlistPage').then((m) => ({ de
 const VendorRegistrationPage = lazy(() => import('./pages/VendorRegistrationPage').then((m) => ({ default: m.VendorRegistrationPage })));
 const VendorPendingPage = lazy(() => import('./pages/VendorPendingPage').then((m) => ({ default: m.VendorPendingPage })));
 const VendorPaymentPage = lazy(() => import('./pages/VendorPaymentPage').then((m) => ({ default: m.VendorPaymentPage })));
+const AdminLoginPage = lazy(() => import('./pages/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })));
 const AdminPaymentsPage = lazy(() => import('./pages/AdminPaymentsPage').then((m) => ({ default: m.AdminPaymentsPage })));
 const AdminVendorsPage = lazy(() => import('./pages/AdminVendorsPage').then((m) => ({ default: m.AdminVendorsPage })));
 const AdminPackagesPage = lazy(() => import('./pages/AdminPackagesPage').then((m) => ({ default: m.AdminPackagesPage })));
@@ -61,7 +62,7 @@ export default function App() {
             <Route path="/wishlist" element={<WishlistPage />} />
             <Route path="/compare" element={<ComparePage />} />
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/admin/login" element={<LoginPage />} />
+            <Route path="/admin/login" element={<AdminLoginPage />} />
             <Route path="/vendor/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/register/vendor" element={<VendorRegistrationPage />} />

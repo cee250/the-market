@@ -2,13 +2,15 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { authApi } from '../services/auth';
 import type { User } from '../types';
 
+type SessionScope = 'admin' | 'vendor';
+
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<User>;
   register: (name: string, email: string, password: string) => Promise<{ user: User; verificationToken?: string }>;
   registerVendor: (input: { name: string; businessName: string; email: string; phone: string; location: string; password: string; confirmPassword: string; termsVersion: string; packageName: string }) => Promise<{ user: User; verificationToken?: string }>;
-  logout: () => Promise<void>;
+  logout: (scope?: SessionScope) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -47,8 +49,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       return result;
     },
-    logout: async () => {
-      await authApi.logout().catch(() => undefined);
+    logout: async (scopeOverride) => {
+      const scope = scopeOverride ?? (user?.role === 'ADMIN' ? 'admin' : user?.role === 'VENDOR' ? 'vendor' : undefined);
+      await authApi.logout(scope).catch(() => undefined);
       authVersion.current += 1;
       setUser(null);
       setLoading(false);
