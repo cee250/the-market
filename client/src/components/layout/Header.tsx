@@ -45,7 +45,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'font-semibold text-emerald-700' : 'text-slate-600',
   );
 
-export function Header() {
+export function Header({ hideCategoryNav = false }: { hideCategoryNav?: boolean }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const navigate = useNavigate();
@@ -212,44 +212,50 @@ export function Header() {
           <SearchBar onNavigate={closeMobile} />
         </div>
 
-        {/* Category nav (desktop) */}
-        <nav className="hidden border-t border-slate-100 lg:block" aria-label="Categories">
-          <div className="mx-auto flex max-w-7xl items-center gap-7 px-6 py-2.5">
-            <NavLink to="/shop" end className={navLinkClass}>
-              All Products
-            </NavLink>
-            {categoryItems.map((c) => (
-              <NavLink key={c.slug} to={`/category/${c.slug}`} className={navLinkClass}>
-                {c.shortName}
+        {/* Category nav (desktop) — omitted on dedicated sign-in pages */}
+        {!hideCategoryNav && (
+          <nav className="hidden border-t border-slate-100 lg:block" aria-label="Categories">
+            <div className="mx-auto flex max-w-7xl items-center gap-7 px-6 py-2.5">
+              <NavLink to="/shop" end className={navLinkClass}>
+                All Products
               </NavLink>
-            ))}
-          </div>
-        </nav>
+              {categoryItems.map((c) => (
+                <NavLink key={c.slug} to={`/category/${c.slug}`} className={navLinkClass}>
+                  {c.shortName}
+                </NavLink>
+              ))}
+            </div>
+          </nav>
+        )}
       </div>
 
       {/* Mobile menu */}
       <Drawer open={mobileOpen} onClose={closeMobile} title="Menu">
         <nav className="flex flex-col" aria-label="Mobile">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Shop
-          </p>
-          <Link
-            to="/shop"
-            onClick={closeMobile}
-            className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-          >
-            All Products
-          </Link>
-          {categoryItems.map((c) => (
-            <Link
-              key={c.slug}
-              to={`/category/${c.slug}`}
-              onClick={closeMobile}
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-            >
-              {c.shortName}
-            </Link>
-          ))}
+          {!hideCategoryNav && (
+            <>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Shop
+              </p>
+              <Link
+                to="/shop"
+                onClick={closeMobile}
+                className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+              >
+                All Products
+              </Link>
+              {categoryItems.map((c) => (
+                <Link
+                  key={c.slug}
+                  to={`/category/${c.slug}`}
+                  onClick={closeMobile}
+                  className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                >
+                  {c.shortName}
+                </Link>
+              ))}
+            </>
+          )}
 
           <p className="mb-2 mt-6 text-xs font-semibold uppercase tracking-wider text-slate-400">
             Account
