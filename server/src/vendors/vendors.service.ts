@@ -1,8 +1,9 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuthUser } from '../auth/auth.service';
 import { DatabaseService } from '../database/database.service';
 import { PackagesService } from '../packages/packages.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
+import * as bcrypt from 'bcryptjs';
 
 type VendorStatus = 'PENDING_PAYMENT' | 'PENDING_APPROVAL' | 'ACTIVE' | 'EXPIRING_SOON' | 'EXPIRED' | 'SUSPENDED' | 'DEACTIVATED';
 type VendorAction = 'ACTIVATE' | 'SUSPEND' | 'DEACTIVATE' | 'REACTIVATE';
@@ -33,6 +34,31 @@ export class VendorsService {
       .select('vp.id', 'vp.user_id', 'vp.business_name', 'vp.slug', 'vp.phone', 'vp.location', 'vp.status', 'vp.created_at', 'vp.updated_at', 'u.name', 'u.email', 'u.email_verified_at', latestAmount.as('latest_payment_amount'), latestCurrency.as('latest_payment_currency'), latestStatus.as('latest_payment_status'), totalProducts.as('total_products'), publishedProducts.as('published_products'), income.as('income'), subscriptionStart.as('subscription_start_date'), subscriptionEnd.as('subscription_end_date'))
       .orderBy('vp.created_at', 'desc');
     return rows.map((row) => this.toDto(row));
+  }
+
+  async createVendor(admin: AuthUser, input: { name: string; businessName: string; email: string; phone: string; location: string; password: string; packageName?: string }) {
+    this.assertAdmin(admin);
+    const email = input.email.trim().toLowerCase();
+    if (input.name.trim().length < 2 || input.businessName.trim().length < 2 || !/^\S+@\S+\.\S+$/.test(email)) throw new BadRequestException('Name, business name, and a valid email are required');
+    if (!input.phone.trim() || !input.location.trim()) throw new BadRequestException('Phone and location are required');
+    if (input.password.length < 8) throw new BadRequestException('Password must be at least 8 characters');
+    if (await this.db.connection('users').where({ email }).first()) throw new ConflictException('An account with this email already exists');
+
+    const passwordHash = await bcrypt.hash(input.password, 12);
+    const slugBase = input.businessName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'vendor';
+    const user = await this.db.tx(async (trx) => {
+      let slug = slugBase;
+      for (let suffix = 2; await trx('vendor_profiles').where({ slug }).first(); suffix += 1) slug = `${slugBase}-${suffix}`;
+      const [user] = await trx('users').insert({ name: input.name.trim(), email, password_hash: passwordHash, role: 'VENDOR', is_active: false }).returning('*');
+      const profile: Record<string, unknown> = { user_id: user.id, business_name: input.businessName.trim(), slug, phone: input.phone.trim(), location: input.location.trim(), status: 'PENDING_APPROVAL' };
+      if (await trx.schema.hasColumn('vendor_profiles', 'requested_package_name')) profile.requested_package_name = input.packageName?.trim() || 'Basic';
+      await trx('vendor_profiles').insert(profile);
+      const vendor = await trx('vendor_profiles').where({ user_id: user.id }).first();
+      await trx('audit_logs').insert({ actor_id: admin.id, action: 'VENDOR_CREATE', entity: 'vendor_profile', entity_id: vendor.id, metadata: { slug } });
+      return user;
+    });
+    const row = await this.db.connection('vendor_profiles as vp').join('users as u', 'u.id', 'vp.user_id').where('vp.user_id', user.id).select('vp.*', 'u.name', 'u.email', 'u.email_verified_at').first();
+    return this.toDto(row);
   }
 
   async transition(admin: AuthUser, vendorId: string, action: VendorAction, note?: string) {
