@@ -1,5 +1,15 @@
 const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
+export interface CreateVendorInput {
+  name: string;
+  businessName: string;
+  email: string;
+  phone: string;
+  location: string;
+  password: string;
+  packageName?: string;
+}
+
 export interface ManagedVendor { id: string; userId: string; name: string; email: string; businessName: string; slug: string; phone: string; location: string; status: string; emailVerified: boolean; createdAt: string; updatedAt: string; subscriptionStartDate: string | null; subscriptionEndDate: string | null; totalProducts: number; publishedProducts: number; income: number; latestPayment: { amount: number; currency: string; status: string } | null }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -9,6 +19,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const vendorsApi = {
+  create: (input: CreateVendorInput) => request<ManagedVendor>('/vendors/admin', { method: 'POST', body: JSON.stringify(input) }),
   list: () => request<ManagedVendor[]>('/vendors/admin'),
   action: (id: string, action: 'ACTIVATE' | 'SUSPEND' | 'DEACTIVATE' | 'REACTIVATE', note?: string) => request<ManagedVendor>(`/vendors/admin/${id}/action`, { method: 'POST', body: JSON.stringify({ action, note }) }),
   remove: (id: string) => request<{ deleted: boolean; id: string }>(`/vendors/admin/${id}`, { method: 'DELETE' }),

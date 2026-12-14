@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
-import { IsIn, IsOptional, IsString } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
 import type { Request } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import { AuthUser } from '../auth/auth.service';
@@ -17,11 +17,24 @@ class VendorActionDto {
   note?: string;
 }
 
+class CreateVendorDto {
+  @IsString() @MinLength(2) name!: string;
+  @IsString() @MinLength(2) businessName!: string;
+  @IsEmail() email!: string;
+  @IsString() @MinLength(3) phone!: string;
+  @IsString() @MinLength(2) location!: string;
+  @IsString() @MinLength(8) password!: string;
+  @IsOptional() @IsString() packageName?: string;
+}
+
 @Controller('vendors')
 @UseGuards(AuthGuard, RolesGuard)
 @Roles('ADMIN')
 export class VendorsController {
   constructor(private readonly vendors: VendorsService) {}
+
+  @Post('admin')
+  create(@Req() request: RequestWithUser, @Body() body: CreateVendorDto) { return this.vendors.createVendor(request.user, body); }
 
   @Get('admin')
   list(@Req() request: RequestWithUser) {
