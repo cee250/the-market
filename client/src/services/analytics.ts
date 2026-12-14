@@ -10,13 +10,17 @@ export interface AnalyticsReport {
   topProducts: { name: string; unitsSold: number; revenue: number }[];
 }
 
-async function request<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_URL}/api${path}`, { credentials: 'include' });
-  if (!response.ok) throw new Error('Unable to load analytics');
+async function request<T>(path: string, scope: 'vendor' | 'admin'): Promise<T> {
+  const response = await fetch(`${API_URL}/api${path}`, { credentials: 'include', headers: { 'X-Session-Scope': scope } });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as { message?: string | string[] } | null;
+    const message = Array.isArray(body?.message) ? body.message.join(' ') : body?.message;
+    throw new Error(message || 'Unable to load analytics');
+  }
   return response.json() as Promise<T>;
 }
 
 export const analyticsApi = {
-  vendor: () => request<AnalyticsReport>('/analytics/vendor'),
-  admin: () => request<AnalyticsReport>('/analytics/admin'),
+  vendor: () => request<AnalyticsReport>('/analytics/vendor', 'vendor'),
+  admin: () => request<AnalyticsReport>('/analytics/admin', 'admin'),
 };

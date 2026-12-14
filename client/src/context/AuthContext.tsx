@@ -15,6 +15,14 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/** Resolve the session cookie that belongs to the current workspace. */
+function scopeForLocation(): 'admin' | 'vendor' | undefined {
+  const path = window.location.pathname;
+  if (path.startsWith('/vendor')) return 'vendor';
+  if (path.startsWith('/admin')) return 'admin';
+  return undefined;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -22,7 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const versionAtStart = authVersion.current;
-    authApi.me().then((result) => { if (authVersion.current === versionAtStart) setUser(result.user); }).catch(() => { if (authVersion.current === versionAtStart) setUser(null); }).finally(() => { if (authVersion.current === versionAtStart) setLoading(false); });
+    authApi.me(scopeForLocation()).then((result) => { if (authVersion.current === versionAtStart) setUser(result.user); }).catch(() => { if (authVersion.current === versionAtStart) setUser(null); }).finally(() => { if (authVersion.current === versionAtStart) setLoading(false); });
   }, []);
 
   const value = useMemo<AuthContextValue>(() => ({
