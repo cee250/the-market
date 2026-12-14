@@ -15,7 +15,7 @@ export function VendorAnalyticsPage() {
     if (user?.role === 'VENDOR') void analyticsApi.vendor().then(setReport).catch((err) => setError(err instanceof Error ? err.message : 'Unable to load analytics'));
   }, [user?.role]);
 
-  if (!user || user.role !== 'VENDOR') return <div className="mx-auto max-w-xl px-4 py-16 text-center"><h1 className="text-xl font-bold">Vendor access required</h1><Link to="/login" className="mt-4 inline-block font-semibold text-emerald-700">Sign in</Link></div>;
+  if (!user || user.role !== 'VENDOR') return <div className="mx-auto max-w-xl px-4 py-16 text-center"><h1 className="text-xl font-bold">Vendor access required</h1><Link to="/vendor/login" className="mt-4 inline-block font-semibold text-emerald-700">Sign in</Link></div>;
 
   return <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
     <div className="flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-600 text-white"><BarChart3 size={22} /></span><div><h1 className="text-xl font-extrabold text-slate-900">Analytics</h1><p className="text-sm text-slate-500">Sales performance from your Market orders.</p></div></div>

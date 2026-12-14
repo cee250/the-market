@@ -36,7 +36,9 @@ export function AdminLoginPage() {
 
       if (user.role !== 'ADMIN') {
         await logout(user.role === 'VENDOR' ? 'vendor' : undefined);
-        setError('That account does not have administrator access. Use the vendor or customer sign-in.');
+        setError(user.role === 'VENDOR'
+          ? 'That account does not have administrator access. Vendors sign in at /vendor/login.'
+          : 'That account does not have administrator access. Customers sign in at /login.');
         return;
       }
 
@@ -112,9 +114,14 @@ export function AdminLoginPage() {
           </form>
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4 text-xs">
-            <Link to="/login" className="font-semibold text-slate-400 transition hover:text-white">
-              Vendor or customer sign-in
-            </Link>
+            <div className="flex flex-wrap gap-4">
+              <Link to="/vendor/login" className="font-semibold text-slate-400 transition hover:text-white">
+                Vendor sign-in
+              </Link>
+              <Link to="/login" className="font-semibold text-slate-400 transition hover:text-white">
+                Customer sign-in
+              </Link>
+            </div>
             <Link to="/" className="font-semibold text-slate-400 transition hover:text-white">
               Back to storefront
             </Link>

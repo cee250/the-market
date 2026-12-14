@@ -8,7 +8,7 @@ const ComparePage = lazy(() => import('./pages/ComparePage').then((m) => ({ defa
 const HelpPage = lazy(() => import('./pages/HelpPage').then((m) => ({ default: m.HelpPage })));
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
 const ListingPage = lazy(() => import('./pages/ListingPage').then((m) => ({ default: m.ListingPage })));
-const LoginPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.LoginPage })));
+const CustomerLoginPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.CustomerLoginPage })));
 const RegisterPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.RegisterPage })));
 const PasswordResetPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.PasswordResetPage })));
 const VerifyEmailPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.VerifyEmailPage })));
@@ -18,6 +18,7 @@ const OrdersPage = lazy(() => import('./pages/OrdersPage').then((m) => ({ defaul
 const ProductPage = lazy(() => import('./pages/ProductPage').then((m) => ({ default: m.ProductPage })));
 const WishlistPage = lazy(() => import('./pages/WishlistPage').then((m) => ({ default: m.WishlistPage })));
 const VendorRegistrationPage = lazy(() => import('./pages/VendorRegistrationPage').then((m) => ({ default: m.VendorRegistrationPage })));
+const VendorLoginPage = lazy(() => import('./pages/VendorLoginPage').then((m) => ({ default: m.VendorLoginPage })));
 const VendorPendingPage = lazy(() => import('./pages/VendorPendingPage').then((m) => ({ default: m.VendorPendingPage })));
 const VendorPaymentPage = lazy(() => import('./pages/VendorPaymentPage').then((m) => ({ default: m.VendorPaymentPage })));
 const AdminLoginPage = lazy(() => import('./pages/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })));
@@ -61,9 +62,9 @@ export default function App() {
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/wishlist" element={<WishlistPage />} />
             <Route path="/compare" element={<ComparePage />} />
-            <Route path="/login" element={<LoginPage />} />
+            <Route path="/login" element={<CustomerLoginPage />} />
             <Route path="/admin/login" element={<AdminLoginPage />} />
-            <Route path="/vendor/login" element={<LoginPage />} />
+            <Route path="/vendor/login" element={<VendorLoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/register/vendor" element={<VendorRegistrationPage />} />
             <Route path="/vendor/pending" element={<VendorPendingPage />} />
