@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { KeyRound, LogIn, MailCheck, ShoppingBag, UserPlus } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Eye, EyeOff, KeyRound, LogIn, MailCheck, ShoppingBag, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authApi } from '../services/auth';
 import { useToast } from '../context/ToastContext';
@@ -27,12 +27,12 @@ function AuthShell({ title, subtitle, icon, children }: AuthShellProps) {
 export function LoginPage() {
   const [searchParams] = useSearchParams();
   const redirect = searchParams.get('redirect') ?? '/';
-  const location = useLocation();
   const navigate = useNavigate();
   const { login } = useAuth();
   const { toast } = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -47,7 +47,7 @@ export function LoginPage() {
     try {
       const user = await login(email.trim(), password);
       toast(`Welcome back, ${user.name.split(' ')[0]}!`);
-      const destination = location.pathname === '/admin/login' || user.role === 'ADMIN' ? '/admin' : location.pathname === '/vendor/login' || user.role === 'VENDOR' ? (user.vendorStatus === 'ACTIVE' ? '/vendor/dashboard' : user.vendorStatus === 'PENDING_PAYMENT' ? '/vendor/payment' : user.vendorStatus === 'PENDING_APPROVAL' ? '/vendor/entitlement' : '/vendor/subscription') : redirect;
+      const destination = user.role === 'ADMIN' ? '/admin' : user.role === 'VENDOR' ? (user.vendorStatus === 'ACTIVE' ? '/vendor/dashboard' : user.vendorStatus === 'PENDING_PAYMENT' ? '/vendor/payment' : user.vendorStatus === 'PENDING_APPROVAL' ? '/vendor/entitlement' : '/vendor/subscription') : redirect;
       navigate(destination, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in');
@@ -57,7 +57,15 @@ export function LoginPage() {
   return <AuthShell title="Welcome back" subtitle="Sign in to see your orders, wishlist and faster checkout." icon={<LogIn size={22} />}>
     <form onSubmit={submit} className="space-y-4" noValidate>
       <label className="block"><span className="mb-1.5 block text-sm font-medium text-slate-700">Email</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" className={inputClass(error)} /></label>
-      <label className="block"><span className="mb-1.5 block text-sm font-medium text-slate-700">Password</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" className={inputClass(error)} /></label>
+      <div className="block">
+        <label htmlFor="login-password" className="mb-1.5 block text-sm font-medium text-slate-700">Password</label>
+        <div className="relative">
+          <input id="login-password" type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" className={cx(inputClass(error), 'pr-12')} />
+          <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-slate-400 transition hover:text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </div>
+      </div>
       {error && <p className="text-sm text-rose-600">{error}</p>}
       <button disabled={busy} type="submit" className="w-full rounded-lg bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60">{busy ? 'Signing in…' : 'Sign in'}</button>
     </form>
