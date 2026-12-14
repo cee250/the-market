@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Req, UseGuards } from '@nestjs/common';
-import { IsIn, IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, Min, MinLength } from 'class-validator';
 import type { Request } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import { AuthUser } from '../auth/auth.service';
@@ -32,6 +32,13 @@ class ReviewPaymentDto {
   @IsOptional()
   @IsString()
   reviewNote?: string;
+}
+class ExtendPaymentDto {
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(30)
+  days?: number;
 }
 class OrderPaymentDto { @IsString() @MinLength(2) provider!: string; }
 class VerifyOrderPaymentDto { @IsIn(['PAID', 'FAILED']) status!: 'PAID' | 'FAILED'; @IsOptional() @IsString() providerReference?: string; @IsOptional() @IsString() failureReason?: string; }
@@ -70,6 +77,13 @@ export class PaymentsController {
   @HttpCode(200)
   review(@Req() request: RequestWithUser, @Param('id') id: string, @Body() body: ReviewPaymentDto) {
     return this.payments.reviewPayment(request.user, id, body.decision, body.reviewNote);
+  }
+
+  @Post('admin/:id/extend')
+  @Roles('ADMIN')
+  @HttpCode(200)
+  extend(@Req() request: RequestWithUser, @Param('id') id: string, @Body() body: ExtendPaymentDto) {
+    return this.payments.extendPayment(request.user, id, body?.days);
   }
 
   @Post('orders/:id/intent')

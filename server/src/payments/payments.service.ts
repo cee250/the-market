@@ -2,6 +2,8 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { DatabaseService } from '../database/database.service';
 import { AuthUser } from '../auth/auth.service';
 
+const PAYMENT_DUE_DAYS = 7;
+
 interface PackageRow {
   id: string;
   name: string;
@@ -31,7 +33,7 @@ export class PaymentsService {
     if (!input.paymentMethod?.trim()) throw new BadRequestException('Payment method is required');
 
     const [payment] = await this.db.tx(async (trx) => {
-      const [created] = await trx('vendor_payments').insert({ vendor_profile_id: vendor.id, package_id: packageRow.id, amount: packageRow.price, currency: packageRow.currency, payment_method: input.paymentMethod.trim(), reference: input.reference?.trim() || null, notes: input.notes?.trim() || null }).returning('*');
+      const [created] = await trx('vendor_payments').insert({ vendor_profile_id: vendor.id, package_id: packageRow.id, amount: packageRow.price, currency: packageRow.currency, payment_method: input.paymentMethod.trim(), reference: input.reference?.trim() || null, notes: input.notes?.trim() || null, payment_due_at: trx.raw("now() + interval '7 days'") }).returning('*');
       await trx('audit_logs').insert({ actor_id: user.id, action: 'VENDOR_PAYMENT_SUBMITTED', entity: 'vendor_payment', entity_id: created.id, metadata: { packageId: packageRow.id, amount: packageRow.price, currency: packageRow.currency, paymentMethod: input.paymentMethod.trim(), ipAddress, userAgent } });
       return [created];
     });
@@ -74,6 +76,20 @@ export class PaymentsService {
     return this.toPaymentDto(updated);
   }
 
+  async extendPayment(admin: AuthUser, paymentId: string, days?: number) {
+    if (admin.role !== 'ADMIN') throw new ForbiddenException('Only admins can extend payment deadlines');
+    const payment = await this.db.connection('vendor_payments').where({ id: paymentId }).first();
+    if (!payment) throw new NotFoundException('Payment record not found');
+    if (payment.status !== 'PENDING_REVIEW') throw new BadRequestException('Only payments awaiting review can be extended');
+    const extra = Math.min(30, Math.max(1, Number(days) || PAYMENT_DUE_DAYS));
+    await this.db.connection('vendor_payments').where({ id: paymentId }).update({
+      payment_due_at: this.db.connection.raw(`greatest(coalesce(payment_due_at, now()), now()) + make_interval(days => ?)`, [extra]),
+    });
+    await this.db.connection('audit_logs').insert({ actor_id: admin.id, action: 'VENDOR_PAYMENT_DEADLINE_EXTENDED', entity: 'vendor_payment', entity_id: paymentId, metadata: { vendorProfileId: payment.vendor_profile_id, addedDays: extra } });
+    const updated = await this.db.connection('vendor_payments as p').join('vendor_profiles as vp', 'vp.id', 'p.vendor_profile_id').join('users as u', 'u.id', 'vp.user_id').join('packages as pkg', 'pkg.id', 'p.package_id').where('p.id', paymentId).select('p.*', 'vp.business_name', 'vp.status as vendor_status', 'u.name as vendor_name', 'u.email as vendor_email', 'pkg.name as package_name').first();
+    return this.toPaymentDto(updated);
+  }
+
   async createOrderPayment(user: AuthUser, orderId: string, provider: string) {
     const order = await this.db.connection('orders').where({ id: orderId, user_id: user.id }).first();
     if (!order) throw new NotFoundException('Order not found');
@@ -95,6 +111,6 @@ export class PaymentsService {
   }
 
   private toPaymentDto(row: any) {
-    return { id: row.id, vendorName: row.vendor_name, vendorEmail: row.vendor_email, businessName: row.business_name, vendorStatus: row.vendor_status, packageName: row.package_name, packageId: row.package_id, amount: row.amount, currency: row.currency, paymentMethod: row.payment_method, reference: row.reference, notes: row.notes, status: row.status, submittedAt: row.submitted_at, reviewedAt: row.reviewed_at, reviewerName: row.reviewer_name, reviewNote: row.review_note };
+    return { id: row.id, vendorName: row.vendor_name, vendorEmail: row.vendor_email, businessName: row.business_name, vendorStatus: row.vendor_status, packageName: row.package_name, packageId: row.package_id, amount: row.amount, currency: row.currency, paymentMethod: row.payment_method, reference: row.reference, notes: row.notes, status: row.status, submittedAt: row.submitted_at, paymentDueAt: row.payment_due_at, reviewedAt: row.reviewed_at, reviewerName: row.reviewer_name, reviewNote: row.review_note };
   }
 }

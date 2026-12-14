@@ -1,14 +1,165 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Clock, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { paymentsApi, type VendorPayment } from '../services/payments';
 
+type PaymentFilter = 'ALL' | 'PENDING_REVIEW' | 'VERIFIED' | 'REJECTED';
+
+const FILTERS: PaymentFilter[] = ['ALL', 'PENDING_REVIEW', 'VERIFIED', 'REJECTED'];
+const DAY_MS = 86400000;
+
+const statusTone: Record<string, string> = { PENDING_REVIEW: 'bg-amber-50 text-amber-700', VERIFIED: 'bg-emerald-50 text-emerald-700', REJECTED: 'bg-rose-50 text-rose-700' };
+const vendorTone: Record<string, string> = { PENDING_PAYMENT: 'bg-slate-100 text-slate-600', PENDING_APPROVAL: 'bg-sky-50 text-sky-700', ACTIVE: 'bg-emerald-50 text-emerald-700', SUSPENDED: 'bg-amber-50 text-amber-700', DEACTIVATED: 'bg-rose-50 text-rose-700' };
+
+function formatDate(value?: string | null) {
+  if (!value) return '—';
+  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+}
+
+function dueLabel(payment: VendorPayment) {
+  if (!payment.paymentDueAt) return '—';
+  const remaining = new Date(payment.paymentDueAt).getTime() - Date.now();
+  const days = Math.max(1, Math.ceil(Math.abs(remaining) / DAY_MS));
+  return remaining >= 0 ? `${days} day${days === 1 ? '' : 's'} left` : `Overdue ${days} day${days === 1 ? '' : 's'}`;
+}
+
 export function AdminPaymentsPage() {
-  const { user } = useAuth(); const [payments, setPayments] = useState<VendorPayment[]>([]); const [error, setError] = useState(''); const [busyId, setBusyId] = useState('');
+  const { user } = useAuth();
+  const [payments, setPayments] = useState<VendorPayment[]>([]);
+  const [error, setError] = useState('');
+  const [busyId, setBusyId] = useState('');
+  const [filter, setFilter] = useState<PaymentFilter>('ALL');
+
   const load = () => paymentsApi.adminList().then(setPayments).catch((err) => setError(err instanceof Error ? err.message : 'Unable to load payment records'));
   useEffect(() => { if (user?.role !== 'ADMIN') return; void load(); const timer = window.setInterval(() => void load(), 30000); return () => window.clearInterval(timer); }, [user?.role]);
-  const review = async (payment: VendorPayment, decision: 'VERIFIED' | 'REJECTED') => { const note = window.prompt(decision === 'VERIFIED' ? 'Optional approval note' : 'Reason for rejection') ?? ''; setBusyId(payment.id); try { const updated = await paymentsApi.review(payment.id, decision, note); setPayments((current) => current.map((item) => item.id === updated.id ? updated : item)); } catch (err) { setError(err instanceof Error ? err.message : 'Unable to review payment'); } finally { setBusyId(''); } };
+
+  const stats = useMemo(() => {
+    const pending = payments.filter((payment) => payment.status === 'PENDING_REVIEW');
+    const verified = payments.filter((payment) => payment.status === 'VERIFIED');
+    const rejected = payments.filter((payment) => payment.status === 'REJECTED');
+    const overdue = pending.filter((payment) => payment.paymentDueAt && new Date(payment.paymentDueAt).getTime() < Date.now());
+    return { pending: pending.length, verified: verified.length, rejected: rejected.length, overdue: overdue.length, verifiedTotal: verified.reduce((sum, payment) => sum + payment.amount, 0), currency: verified[0]?.currency ?? payments[0]?.currency ?? '' };
+  }, [payments]);
+
+  const paidByVendor = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const payment of payments) {
+      if (payment.status !== 'VERIFIED') continue;
+      const key = payment.vendorEmail || payment.vendorName || payment.id;
+      totals.set(key, (totals.get(key) ?? 0) + payment.amount);
+    }
+    return totals;
+  }, [payments]);
+
+  const visible = filter === 'ALL' ? payments : payments.filter((payment) => payment.status === filter);
+
+  const review = async (payment: VendorPayment, decision: 'VERIFIED' | 'REJECTED') => {
+    const note = window.prompt(decision === 'VERIFIED' ? 'Optional approval note' : 'Reason for rejection') ?? '';
+    setBusyId(payment.id);
+    try {
+      const updated = await paymentsApi.review(payment.id, decision, note);
+      setPayments((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to review payment');
+    } finally {
+      setBusyId('');
+    }
+  };
+  const extend = async (payment: VendorPayment) => {
+    setBusyId(payment.id);
+    try {
+      const updated = await paymentsApi.extend(payment.id);
+      setPayments((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to extend the deadline');
+    } finally {
+      setBusyId('');
+    }
+  };
+
   if (!user || user.role !== 'ADMIN') return <div className="mx-auto max-w-xl px-4 py-16 text-center"><h1 className="text-xl font-bold">Admin access required</h1><Link to="/admin/login" className="mt-4 inline-block font-semibold text-emerald-700">Sign in</Link></div>;
-  return <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6"><div className="flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-900 text-white"><ShieldCheck size={22} /></span><div><h1 className="text-xl font-extrabold text-slate-900">Vendor payment review</h1><p className="text-sm text-slate-500">Review submitted payment and deal records. Verification does not activate vendors.</p></div></div>{error && <p className="mt-5 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}<div className="mt-6 overflow-x-auto rounded-2xl border border-slate-100 bg-white shadow-sm"><table className="min-w-full text-left text-sm"><thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Vendor</th><th className="px-4 py-3">Package</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Reference</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{payments.map((payment) => <tr key={payment.id}><td className="px-4 py-4"><div className="font-semibold text-slate-800">{payment.vendorName}</div><div className="text-xs text-slate-500">{payment.vendorEmail}<br />{payment.businessName}</div></td><td className="px-4 py-4">{payment.packageName}</td><td className="px-4 py-4">{payment.amount.toLocaleString()} {payment.currency}</td><td className="px-4 py-4">{payment.reference || '—'}</td><td className="px-4 py-4 font-semibold">{payment.status}</td><td className="px-4 py-4">{payment.status === 'PENDING_REVIEW' ? <div className="flex gap-2"><button disabled={busyId === payment.id} onClick={() => void review(payment, 'VERIFIED')} className="rounded-md bg-emerald-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Verify</button><button disabled={busyId === payment.id} onClick={() => void review(payment, 'REJECTED')} className="rounded-md bg-rose-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Reject</button></div> : <span className="text-xs text-slate-500">Reviewed</span>}</td></tr>)}</tbody></table>{payments.length === 0 && <p className="p-8 text-center text-sm text-slate-500">No payment records found.</p>}</div></div>;
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+      <div className="flex items-center gap-3">
+        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-900 text-white"><ShieldCheck size={22} /></span>
+        <div>
+          <h1 className="text-xl font-extrabold text-slate-900">Vendor payments</h1>
+          <p className="text-sm text-slate-500">Track what each vendor paid, whether it was received, and how much time remains before the payment window closes.</p>
+        </div>
+      </div>
+      {error && <p className="mt-5 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat label="Awaiting review" value={stats.pending} detail="Submitted payments" icon={Clock} tone="bg-amber-50 text-amber-700" />
+        <Stat label="Verified" value={stats.verified} detail={`${stats.verifiedTotal.toLocaleString()} ${stats.currency} received`} icon={ShieldCheck} tone="bg-emerald-50 text-emerald-700" />
+        <Stat label="Rejected" value={stats.rejected} detail="Returned to vendor" icon={AlertTriangle} tone="bg-rose-50 text-rose-700" />
+        <Stat label="Overdue" value={stats.overdue} detail="Past the payment deadline" icon={AlertTriangle} tone="bg-rose-50 text-rose-700" />
+      </div>
+      <div className="mt-6 flex flex-wrap gap-2">
+        {FILTERS.map((option) => {
+          const count = option === 'ALL' ? payments.length : payments.filter((payment) => payment.status === option).length;
+          return (
+            <button key={option} type="button" onClick={() => setFilter(option)} className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold ${filter === option ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}>
+              {option === 'ALL' ? 'All' : option.toLowerCase().replaceAll('_', ' ')} <span className="ml-1 opacity-70">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-5 overflow-x-auto rounded-2xl border border-slate-100 bg-white shadow-sm">
+        <table className="min-w-full text-left text-sm">
+          <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <tr><th className="px-4 py-3">Vendor</th><th className="px-4 py-3">Package</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Submitted</th><th className="px-4 py-3">Payment deadline</th><th className="px-4 py-3">Vendor status</th><th className="px-4 py-3">Payment status</th><th className="px-4 py-3">Reviewed</th><th className="px-4 py-3">Actions</th></tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {visible.map((payment) => {
+              const overdue = payment.status === 'PENDING_REVIEW' && payment.paymentDueAt && new Date(payment.paymentDueAt).getTime() < Date.now();
+              const paid = paidByVendor.get(payment.vendorEmail || payment.vendorName || payment.id);
+              return (
+                <tr key={payment.id}>
+                  <td className="px-4 py-4">
+                    <div className="font-semibold text-slate-800">{payment.vendorName}</div>
+                    <div className="text-xs text-slate-500">{payment.vendorEmail}<br />{payment.businessName}</div>
+                    {paid !== undefined && <div className="mt-1 text-[11px] font-semibold text-emerald-600">Paid to date: {paid.toLocaleString()} {payment.currency}</div>}
+                  </td>
+                  <td className="px-4 py-4 text-xs text-slate-600">{payment.packageName}</td>
+                  <td className="px-4 py-4 font-semibold text-slate-800">{payment.amount.toLocaleString()} {payment.currency}</td>
+                  <td className="px-4 py-4 text-xs text-slate-500">{payment.paymentMethod}<br />{payment.reference || 'No reference'}{payment.notes ? <div className="mt-1 text-[11px] text-slate-400">{payment.notes}</div> : null}</td>
+                  <td className="px-4 py-4 text-xs text-slate-500">{formatDate(payment.submittedAt)}</td>
+                  <td className={`px-4 py-4 text-xs font-semibold ${overdue ? 'text-rose-600' : 'text-slate-600'}`}>
+                    {overdue && <AlertTriangle size={12} className="mr-1 inline" />}
+                    {dueLabel(payment)}
+                  </td>
+                  <td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${vendorTone[payment.vendorStatus ?? ''] ?? 'bg-slate-100 text-slate-500'}`}>{payment.vendorStatus ?? 'Unknown'}</span></td>
+                  <td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${statusTone[payment.status] ?? 'bg-slate-100 text-slate-500'}`}>{payment.status.replaceAll('_', ' ')}</span></td>
+                  <td className="px-4 py-4 text-xs text-slate-500">{payment.reviewerName ? `${payment.reviewerName} · ${formatDate(payment.reviewedAt)}` : '—'}</td>
+                  <td className="px-4 py-4">
+                    <div className="flex flex-wrap gap-2">
+                      {payment.status === 'PENDING_REVIEW' && <>
+                        <button disabled={busyId === payment.id} onClick={() => void review(payment, 'VERIFIED')} className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Verify paid</button>
+                        <button disabled={busyId === payment.id} onClick={() => void review(payment, 'REJECTED')} className="rounded-md bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Reject</button>
+                        <button disabled={busyId === payment.id} onClick={() => void extend(payment)} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">Extend 7d</button>
+                      </>}
+                      {payment.status !== 'PENDING_REVIEW' && <span className="text-xs text-slate-500">Reviewed{payment.reviewNote ? ` · ${payment.reviewNote}` : ''}</span>}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {visible.length === 0 && <p className="p-8 text-center text-sm text-slate-500">{payments.length === 0 ? 'No payment records found.' : 'No payments match this filter.'}</p>}
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value, detail, icon: Icon, tone }: { label: string; value: number | string; detail: string; icon: typeof Clock; tone: string }) {
+  return (
+    <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+      <div className="flex items-center justify-between"><p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</p><span className={`rounded-lg p-1.5 ${tone}`}><Icon size={15} /></span></div>
+      <p className="mt-3 text-2xl font-extrabold text-slate-900">{value}</p>
+      <p className="mt-1 text-xs text-slate-500">{detail}</p>
+    </div>
+  );
 }
