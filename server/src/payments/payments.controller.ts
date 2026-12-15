@@ -41,6 +41,10 @@ class ReviewPaymentDto {
   @IsOptional()
   @IsDateString()
   paymentDueAt?: string;
+
+  @IsOptional()
+  @IsString()
+  adminNote?: string;
 }
 class AdjustPaymentDto {
   @IsOptional()
@@ -51,6 +55,10 @@ class AdjustPaymentDto {
   @IsOptional()
   @IsDateString()
   paymentDueAt?: string;
+
+  @IsOptional()
+  @IsString()
+  adminNote?: string;
 }
 class ExtendPaymentDto {
   @IsOptional()
@@ -99,7 +107,7 @@ export class PaymentsController {
   @Roles('ADMIN')
   @HttpCode(200)
   review(@Req() request: RequestWithUser, @Param('id') id: string, @Body() body: ReviewPaymentDto) {
-    return this.payments.reviewPayment(request.user, id, body.decision, body.reviewNote, { amount: body.amount, paymentDueAt: body.paymentDueAt });
+    return this.payments.reviewPayment(request.user, id, body.decision, body.reviewNote, { amount: body.amount, paymentDueAt: body.paymentDueAt, adminNote: body.adminNote });
   }
 
   @Post('admin/:id/adjust')

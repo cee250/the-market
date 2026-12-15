@@ -44,7 +44,7 @@ export class PaymentsService {
       await trx('audit_logs').insert({ actor_id: user.id, action: 'VENDOR_PAYMENT_SUBMITTED', entity: 'vendor_payment', entity_id: created.id, metadata: { packageId: packageRow.id, amount: packageRow.price, currency: packageRow.currency, paymentMethod: input.paymentMethod.trim(), ipAddress, userAgent } });
       return [created];
     });
-    return this.toPaymentDto(payment);
+    return this.toPaymentDto({ ...payment, package_name: packageRow.name, package_price: packageRow.price });
   }
 
   async listForVendor(user: AuthUser) {
@@ -63,12 +63,12 @@ export class PaymentsService {
       .join('users as u', 'u.id', 'vp.user_id')
       .join('packages as pkg', 'pkg.id', 'p.package_id')
       .leftJoin('users as reviewer', 'reviewer.id', 'p.reviewed_by')
-      .select('p.*', 'vp.business_name', 'vp.status as vendor_status', 'u.name as vendor_name', 'u.email as vendor_email', 'pkg.name as package_name', 'reviewer.name as reviewer_name')
+      .select('p.*', 'vp.business_name', 'vp.status as vendor_status', 'u.name as vendor_name', 'u.email as vendor_email', 'pkg.name as package_name', 'pkg.price as package_price', 'reviewer.name as reviewer_name')
       .orderBy([{ column: 'p.status', order: 'asc' }, { column: 'p.submitted_at', order: 'desc' }]);
     return rows.map((row) => this.toPaymentDto(row));
   }
 
-  async reviewPayment(admin: AuthUser, paymentId: string, decision: 'VERIFIED' | 'REJECTED', reviewNote?: string, input?: { amount?: number; paymentDueAt?: string | null }) {
+  async reviewPayment(admin: AuthUser, paymentId: string, decision: 'VERIFIED' | 'REJECTED', reviewNote?: string, input?: { amount?: number; paymentDueAt?: string | null; adminNote?: string | null }) {
     if (admin.role !== 'ADMIN') throw new ForbiddenException('Only admins can review vendor payments');
     const payment = await this.db.connection('vendor_payments').where({ id: paymentId }).first();
     if (!payment) throw new NotFoundException('Payment record not found');
@@ -79,16 +79,17 @@ export class PaymentsService {
     const updates: Record<string, unknown> = { status: decision, reviewed_at: this.db.connection.fn.now(), reviewed_by: admin.id, review_note: reviewNote?.trim() || null };
     if (input?.amount !== undefined) updates.amount = Math.round(input.amount);
     if (input?.paymentDueAt !== undefined) updates.payment_due_at = deadline;
+    if (input?.adminNote !== undefined) updates.admin_note = (input.adminNote ?? '').trim() || null;
     await this.db.tx(async (trx) => {
       await trx('vendor_payments').where({ id: paymentId }).update(updates);
       await trx('vendor_profiles').where({ id: payment.vendor_profile_id }).update({ status: nextVendorStatus, updated_at: trx.fn.now() });
-      await trx('audit_logs').insert({ actor_id: admin.id, action: `VENDOR_PAYMENT_${decision}`, entity: 'vendor_payment', entity_id: paymentId, metadata: { vendorProfileId: payment.vendor_profile_id, reviewNote: reviewNote?.trim() || null, amount: updates.amount ?? null, paymentDueAt: updates.payment_due_at instanceof Date ? updates.payment_due_at.toISOString() : null } });
+      await trx('audit_logs').insert({ actor_id: admin.id, action: `VENDOR_PAYMENT_${decision}`, entity: 'vendor_payment', entity_id: paymentId, metadata: { vendorProfileId: payment.vendor_profile_id, reviewNote: reviewNote?.trim() || null, amount: updates.amount ?? null, paymentDueAt: updates.payment_due_at instanceof Date ? updates.payment_due_at.toISOString() : null, adminNote: updates.admin_note ?? null } });
     });
-    const updated = await this.db.connection('vendor_payments as p').join('vendor_profiles as vp', 'vp.id', 'p.vendor_profile_id').join('users as u', 'u.id', 'vp.user_id').join('packages as pkg', 'pkg.id', 'p.package_id').where('p.id', paymentId).select('p.*', 'vp.business_name', 'vp.status as vendor_status', 'u.name as vendor_name', 'u.email as vendor_email', 'pkg.name as package_name').first();
+    const updated = await this.db.connection('vendor_payments as p').join('vendor_profiles as vp', 'vp.id', 'p.vendor_profile_id').join('users as u', 'u.id', 'vp.user_id').join('packages as pkg', 'pkg.id', 'p.package_id').where('p.id', paymentId).select('p.*', 'vp.business_name', 'vp.status as vendor_status', 'u.name as vendor_name', 'u.email as vendor_email', 'pkg.name as package_name', 'pkg.price as package_price').first();
     return this.toPaymentDto(updated);
   }
 
-  async adjustPayment(admin: AuthUser, paymentId: string, input?: { amount?: number; paymentDueAt?: string | null }) {
+  async adjustPayment(admin: AuthUser, paymentId: string, input?: { amount?: number; paymentDueAt?: string | null; adminNote?: string | null }) {
     if (admin.role !== 'ADMIN') throw new ForbiddenException('Only admins can adjust vendor payments');
     const payment = await this.db.connection('vendor_payments').where({ id: paymentId }).first();
     if (!payment) throw new NotFoundException('Payment record not found');
@@ -98,10 +99,11 @@ export class PaymentsService {
       updates.amount = Math.round(input.amount);
     }
     if (input?.paymentDueAt !== undefined) updates.payment_due_at = parseDeadline(input.paymentDueAt);
-    if (Object.keys(updates).length === 0) throw new BadRequestException('Provide an amount or a payment deadline to update');
+    if (input?.adminNote !== undefined) updates.admin_note = (input.adminNote ?? '').trim() || null;
+    if (Object.keys(updates).length === 0) throw new BadRequestException('Provide an amount, a payment deadline, or a note to update');
     await this.db.connection('vendor_payments').where({ id: paymentId }).update(updates);
-    await this.db.connection('audit_logs').insert({ actor_id: admin.id, action: 'VENDOR_PAYMENT_ADJUSTED', entity: 'vendor_payment', entity_id: paymentId, metadata: { vendorProfileId: payment.vendor_profile_id, amount: updates.amount ?? null, paymentDueAt: updates.payment_due_at instanceof Date ? updates.payment_due_at.toISOString() : null } });
-    const updated = await this.db.connection('vendor_payments as p').join('vendor_profiles as vp', 'vp.id', 'p.vendor_profile_id').join('users as u', 'u.id', 'vp.user_id').join('packages as pkg', 'pkg.id', 'p.package_id').where('p.id', paymentId).select('p.*', 'vp.business_name', 'vp.status as vendor_status', 'u.name as vendor_name', 'u.email as vendor_email', 'pkg.name as package_name').first();
+    await this.db.connection('audit_logs').insert({ actor_id: admin.id, action: 'VENDOR_PAYMENT_ADJUSTED', entity: 'vendor_payment', entity_id: paymentId, metadata: { vendorProfileId: payment.vendor_profile_id, amount: updates.amount ?? null, paymentDueAt: updates.payment_due_at instanceof Date ? updates.payment_due_at.toISOString() : null, adminNote: updates.admin_note ?? null } });
+    const updated = await this.db.connection('vendor_payments as p').join('vendor_profiles as vp', 'vp.id', 'p.vendor_profile_id').join('users as u', 'u.id', 'vp.user_id').join('packages as pkg', 'pkg.id', 'p.package_id').where('p.id', paymentId).select('p.*', 'vp.business_name', 'vp.status as vendor_status', 'u.name as vendor_name', 'u.email as vendor_email', 'pkg.name as package_name', 'pkg.price as package_price').first();
     return this.toPaymentDto(updated);
   }
 
@@ -119,7 +121,7 @@ export class PaymentsService {
     }
     await this.db.connection('vendor_payments').where({ id: paymentId }).update(updates);
     await this.db.connection('audit_logs').insert({ actor_id: admin.id, action: 'VENDOR_PAYMENT_DEADLINE_EXTENDED', entity: 'vendor_payment', entity_id: paymentId, metadata: { vendorProfileId: payment.vendor_profile_id, dueAt: updates.payment_due_at instanceof Date ? updates.payment_due_at.toISOString() : null, addedDays: input?.dueAt === undefined ? Math.min(30, Math.max(1, Number(input?.days) || PAYMENT_DUE_DAYS)) : null } });
-    const updated = await this.db.connection('vendor_payments as p').join('vendor_profiles as vp', 'vp.id', 'p.vendor_profile_id').join('users as u', 'u.id', 'vp.user_id').join('packages as pkg', 'pkg.id', 'p.package_id').where('p.id', paymentId).select('p.*', 'vp.business_name', 'vp.status as vendor_status', 'u.name as vendor_name', 'u.email as vendor_email', 'pkg.name as package_name').first();
+    const updated = await this.db.connection('vendor_payments as p').join('vendor_profiles as vp', 'vp.id', 'p.vendor_profile_id').join('users as u', 'u.id', 'vp.user_id').join('packages as pkg', 'pkg.id', 'p.package_id').where('p.id', paymentId).select('p.*', 'vp.business_name', 'vp.status as vendor_status', 'u.name as vendor_name', 'u.email as vendor_email', 'pkg.name as package_name', 'pkg.price as package_price').first();
     return this.toPaymentDto(updated);
   }
 
@@ -144,6 +146,6 @@ export class PaymentsService {
   }
 
   private toPaymentDto(row: any) {
-    return { id: row.id, vendorName: row.vendor_name, vendorEmail: row.vendor_email, businessName: row.business_name, vendorStatus: row.vendor_status, packageName: row.package_name, packageId: row.package_id, amount: row.amount, currency: row.currency, paymentMethod: row.payment_method, reference: row.reference, notes: row.notes, status: row.status, submittedAt: row.submitted_at, paymentDueAt: row.payment_due_at, reviewedAt: row.reviewed_at, reviewerName: row.reviewer_name, reviewNote: row.review_note };
+    return { id: row.id, vendorName: row.vendor_name, vendorEmail: row.vendor_email, businessName: row.business_name, vendorStatus: row.vendor_status, packageName: row.package_name, packagePrice: row.package_price ?? null, packageId: row.package_id, amount: row.amount, currency: row.currency, paymentMethod: row.payment_method, reference: row.reference, notes: row.notes, status: row.status, submittedAt: row.submitted_at, paymentDueAt: row.payment_due_at, adminNote: row.admin_note ?? null, reviewedAt: row.reviewed_at, reviewerName: row.reviewer_name, reviewNote: row.review_note };
   }
 }

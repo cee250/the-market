@@ -99,7 +99,7 @@ export function AdminPaymentsPage() {
       <div className="mt-5 overflow-x-auto rounded-2xl border border-slate-100 bg-white shadow-sm">
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-            <tr><th className="px-4 py-3">Vendor</th><th className="px-4 py-3">Package</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Submitted</th><th className="px-4 py-3">Payment deadline</th><th className="px-4 py-3">Vendor status</th><th className="px-4 py-3">Payment status</th><th className="px-4 py-3">Reviewed</th><th className="px-4 py-3">Actions</th></tr>
+            <tr><th className="px-4 py-3">Vendor</th><th className="px-4 py-3">Package</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Balance</th><th className="px-4 py-3">Submitted</th><th className="px-4 py-3">Payment deadline</th><th className="px-4 py-3">Vendor status</th><th className="px-4 py-3">Payment status</th><th className="px-4 py-3">Reviewed</th><th className="px-4 py-3">Actions</th></tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {visible.map((payment) => {
@@ -111,9 +111,13 @@ export function AdminPaymentsPage() {
                     <div className="font-semibold text-slate-800">{payment.vendorName}</div>
                     <div className="text-xs text-slate-500">{payment.vendorEmail}<br />{payment.businessName}</div>
                     {paid !== undefined && <div className="mt-1 text-[11px] font-semibold text-emerald-600">Paid to date: {paid.toLocaleString()} {payment.currency}</div>}
+                    {payment.adminNote && <div className="mt-1 max-w-[260px] text-[11px] italic text-slate-500">“{payment.adminNote}”</div>}
                   </td>
                   <td className="px-4 py-4 text-xs text-slate-600">{payment.packageName}</td>
                   <td className="px-4 py-4 font-semibold text-slate-800">{payment.amount.toLocaleString()} {payment.currency}</td>
+                  <td className="px-4 py-4 text-xs font-semibold">
+                    {payment.packagePrice === null || payment.packagePrice === undefined ? '—' : (() => { const remaining = payment.packagePrice - payment.amount; return remaining > 0 ? `${remaining.toLocaleString()} ${payment.currency} left` : remaining === 0 ? 'Settled' : `${Math.abs(remaining).toLocaleString()} ${payment.currency} overpaid`; })()}
+                  </td>
                   <td className="px-4 py-4 text-xs text-slate-500">{payment.paymentMethod}<br />{payment.reference || 'No reference'}{payment.notes ? <div className="mt-1 text-[11px] text-slate-400">{payment.notes}</div> : null}</td>
                   <td className="px-4 py-4 text-xs text-slate-500">{formatDate(payment.submittedAt)}</td>
                   <td className={`px-4 py-4 text-xs font-semibold ${overdue ? 'text-rose-600' : 'text-slate-600'}`}>
