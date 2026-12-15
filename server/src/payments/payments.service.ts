@@ -4,6 +4,13 @@ import { AuthUser } from '../auth/auth.service';
 
 const PAYMENT_DUE_DAYS = 7;
 
+function parseDeadline(value?: string | null): Date | null {
+  if (value === undefined || value === null || value === '') return null;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) throw new BadRequestException('Payment deadline is not a valid date');
+  return parsed;
+}
+
 interface PackageRow {
   id: string;
   name: string;
@@ -61,31 +68,57 @@ export class PaymentsService {
     return rows.map((row) => this.toPaymentDto(row));
   }
 
-  async reviewPayment(admin: AuthUser, paymentId: string, decision: 'VERIFIED' | 'REJECTED', reviewNote?: string) {
+  async reviewPayment(admin: AuthUser, paymentId: string, decision: 'VERIFIED' | 'REJECTED', reviewNote?: string, input?: { amount?: number; paymentDueAt?: string | null }) {
     if (admin.role !== 'ADMIN') throw new ForbiddenException('Only admins can review vendor payments');
     const payment = await this.db.connection('vendor_payments').where({ id: paymentId }).first();
     if (!payment) throw new NotFoundException('Payment record not found');
     if (payment.status !== 'PENDING_REVIEW') throw new BadRequestException('This payment has already been reviewed');
+    if (input?.amount !== undefined && (!Number.isFinite(input.amount) || input.amount < 0)) throw new BadRequestException('Amount must be a non-negative number');
+    const deadline = parseDeadline(input?.paymentDueAt);
     const nextVendorStatus = decision === 'VERIFIED' ? 'PENDING_APPROVAL' : 'PENDING_PAYMENT';
+    const updates: Record<string, unknown> = { status: decision, reviewed_at: this.db.connection.fn.now(), reviewed_by: admin.id, review_note: reviewNote?.trim() || null };
+    if (input?.amount !== undefined) updates.amount = Math.round(input.amount);
+    if (input?.paymentDueAt !== undefined) updates.payment_due_at = deadline;
     await this.db.tx(async (trx) => {
-      await trx('vendor_payments').where({ id: paymentId }).update({ status: decision, reviewed_at: trx.fn.now(), reviewed_by: admin.id, review_note: reviewNote?.trim() || null });
+      await trx('vendor_payments').where({ id: paymentId }).update(updates);
       await trx('vendor_profiles').where({ id: payment.vendor_profile_id }).update({ status: nextVendorStatus, updated_at: trx.fn.now() });
-      await trx('audit_logs').insert({ actor_id: admin.id, action: `VENDOR_PAYMENT_${decision}`, entity: 'vendor_payment', entity_id: paymentId, metadata: { vendorProfileId: payment.vendor_profile_id, reviewNote: reviewNote?.trim() || null } });
+      await trx('audit_logs').insert({ actor_id: admin.id, action: `VENDOR_PAYMENT_${decision}`, entity: 'vendor_payment', entity_id: paymentId, metadata: { vendorProfileId: payment.vendor_profile_id, reviewNote: reviewNote?.trim() || null, amount: updates.amount ?? null, paymentDueAt: updates.payment_due_at instanceof Date ? updates.payment_due_at.toISOString() : null } });
     });
     const updated = await this.db.connection('vendor_payments as p').join('vendor_profiles as vp', 'vp.id', 'p.vendor_profile_id').join('users as u', 'u.id', 'vp.user_id').join('packages as pkg', 'pkg.id', 'p.package_id').where('p.id', paymentId).select('p.*', 'vp.business_name', 'vp.status as vendor_status', 'u.name as vendor_name', 'u.email as vendor_email', 'pkg.name as package_name').first();
     return this.toPaymentDto(updated);
   }
 
-  async extendPayment(admin: AuthUser, paymentId: string, days?: number) {
+  async adjustPayment(admin: AuthUser, paymentId: string, input?: { amount?: number; paymentDueAt?: string | null }) {
+    if (admin.role !== 'ADMIN') throw new ForbiddenException('Only admins can adjust vendor payments');
+    const payment = await this.db.connection('vendor_payments').where({ id: paymentId }).first();
+    if (!payment) throw new NotFoundException('Payment record not found');
+    const updates: Record<string, unknown> = {};
+    if (input?.amount !== undefined) {
+      if (!Number.isFinite(input.amount) || input.amount < 0) throw new BadRequestException('Amount must be a non-negative number');
+      updates.amount = Math.round(input.amount);
+    }
+    if (input?.paymentDueAt !== undefined) updates.payment_due_at = parseDeadline(input.paymentDueAt);
+    if (Object.keys(updates).length === 0) throw new BadRequestException('Provide an amount or a payment deadline to update');
+    await this.db.connection('vendor_payments').where({ id: paymentId }).update(updates);
+    await this.db.connection('audit_logs').insert({ actor_id: admin.id, action: 'VENDOR_PAYMENT_ADJUSTED', entity: 'vendor_payment', entity_id: paymentId, metadata: { vendorProfileId: payment.vendor_profile_id, amount: updates.amount ?? null, paymentDueAt: updates.payment_due_at instanceof Date ? updates.payment_due_at.toISOString() : null } });
+    const updated = await this.db.connection('vendor_payments as p').join('vendor_profiles as vp', 'vp.id', 'p.vendor_profile_id').join('users as u', 'u.id', 'vp.user_id').join('packages as pkg', 'pkg.id', 'p.package_id').where('p.id', paymentId).select('p.*', 'vp.business_name', 'vp.status as vendor_status', 'u.name as vendor_name', 'u.email as vendor_email', 'pkg.name as package_name').first();
+    return this.toPaymentDto(updated);
+  }
+
+  async extendPayment(admin: AuthUser, paymentId: string, input?: { days?: number; dueAt?: string | null }) {
     if (admin.role !== 'ADMIN') throw new ForbiddenException('Only admins can extend payment deadlines');
     const payment = await this.db.connection('vendor_payments').where({ id: paymentId }).first();
     if (!payment) throw new NotFoundException('Payment record not found');
     if (payment.status !== 'PENDING_REVIEW') throw new BadRequestException('Only payments awaiting review can be extended');
-    const extra = Math.min(30, Math.max(1, Number(days) || PAYMENT_DUE_DAYS));
-    await this.db.connection('vendor_payments').where({ id: paymentId }).update({
-      payment_due_at: this.db.connection.raw(`greatest(coalesce(payment_due_at, now()), now()) + make_interval(days => ?)`, [extra]),
-    });
-    await this.db.connection('audit_logs').insert({ actor_id: admin.id, action: 'VENDOR_PAYMENT_DEADLINE_EXTENDED', entity: 'vendor_payment', entity_id: paymentId, metadata: { vendorProfileId: payment.vendor_profile_id, addedDays: extra } });
+    const updates: Record<string, unknown> = {};
+    if (input?.dueAt !== undefined) {
+      updates.payment_due_at = parseDeadline(input.dueAt);
+    } else {
+      const extra = Math.min(30, Math.max(1, Number(input?.days) || PAYMENT_DUE_DAYS));
+      updates.payment_due_at = this.db.connection.raw(`greatest(coalesce(payment_due_at, now()), now()) + make_interval(days => ?)`, [extra]);
+    }
+    await this.db.connection('vendor_payments').where({ id: paymentId }).update(updates);
+    await this.db.connection('audit_logs').insert({ actor_id: admin.id, action: 'VENDOR_PAYMENT_DEADLINE_EXTENDED', entity: 'vendor_payment', entity_id: paymentId, metadata: { vendorProfileId: payment.vendor_profile_id, dueAt: updates.payment_due_at instanceof Date ? updates.payment_due_at.toISOString() : null, addedDays: input?.dueAt === undefined ? Math.min(30, Math.max(1, Number(input?.days) || PAYMENT_DUE_DAYS)) : null } });
     const updated = await this.db.connection('vendor_payments as p').join('vendor_profiles as vp', 'vp.id', 'p.vendor_profile_id').join('users as u', 'u.id', 'vp.user_id').join('packages as pkg', 'pkg.id', 'p.package_id').where('p.id', paymentId).select('p.*', 'vp.business_name', 'vp.status as vendor_status', 'u.name as vendor_name', 'u.email as vendor_email', 'pkg.name as package_name').first();
     return this.toPaymentDto(updated);
   }

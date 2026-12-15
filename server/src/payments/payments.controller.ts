@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Req, UseGuards } from '@nestjs/common';
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, Min, MinLength } from 'class-validator';
+import { IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, Min, MinLength } from 'class-validator';
 import type { Request } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import { AuthUser } from '../auth/auth.service';
@@ -32,6 +32,25 @@ class ReviewPaymentDto {
   @IsOptional()
   @IsString()
   reviewNote?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  amount?: number;
+
+  @IsOptional()
+  @IsDateString()
+  paymentDueAt?: string;
+}
+class AdjustPaymentDto {
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  amount?: number;
+
+  @IsOptional()
+  @IsDateString()
+  paymentDueAt?: string;
 }
 class ExtendPaymentDto {
   @IsOptional()
@@ -39,6 +58,10 @@ class ExtendPaymentDto {
   @Min(1)
   @Max(30)
   days?: number;
+
+  @IsOptional()
+  @IsDateString()
+  dueAt?: string;
 }
 class OrderPaymentDto { @IsString() @MinLength(2) provider!: string; }
 class VerifyOrderPaymentDto { @IsIn(['PAID', 'FAILED']) status!: 'PAID' | 'FAILED'; @IsOptional() @IsString() providerReference?: string; @IsOptional() @IsString() failureReason?: string; }
@@ -76,14 +99,21 @@ export class PaymentsController {
   @Roles('ADMIN')
   @HttpCode(200)
   review(@Req() request: RequestWithUser, @Param('id') id: string, @Body() body: ReviewPaymentDto) {
-    return this.payments.reviewPayment(request.user, id, body.decision, body.reviewNote);
+    return this.payments.reviewPayment(request.user, id, body.decision, body.reviewNote, { amount: body.amount, paymentDueAt: body.paymentDueAt });
+  }
+
+  @Post('admin/:id/adjust')
+  @Roles('ADMIN')
+  @HttpCode(200)
+  adjust(@Req() request: RequestWithUser, @Param('id') id: string, @Body() body: AdjustPaymentDto) {
+    return this.payments.adjustPayment(request.user, id, body);
   }
 
   @Post('admin/:id/extend')
   @Roles('ADMIN')
   @HttpCode(200)
   extend(@Req() request: RequestWithUser, @Param('id') id: string, @Body() body: ExtendPaymentDto) {
-    return this.payments.extendPayment(request.user, id, body?.days);
+    return this.payments.extendPayment(request.user, id, body);
   }
 
   @Post('orders/:id/intent')

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Clock, ShieldCheck } from 'lucide-react';
+import { PaymentReviewModal } from '../components/admin/PaymentReviewModal';
 import { useAuth } from '../context/AuthContext';
 import { paymentsApi, type VendorPayment } from '../services/payments';
 
@@ -29,6 +30,7 @@ export function AdminPaymentsPage() {
   const [payments, setPayments] = useState<VendorPayment[]>([]);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [reviewing, setReviewing] = useState<{ payment: VendorPayment; decision: 'VERIFIED' | 'REJECTED' | 'ADJUST' } | null>(null);
   const [filter, setFilter] = useState<PaymentFilter>('ALL');
 
   const load = () => paymentsApi.adminList().then(setPayments).catch((err) => setError(err instanceof Error ? err.message : 'Unable to load payment records'));
@@ -54,22 +56,10 @@ export function AdminPaymentsPage() {
 
   const visible = filter === 'ALL' ? payments : payments.filter((payment) => payment.status === filter);
 
-  const review = async (payment: VendorPayment, decision: 'VERIFIED' | 'REJECTED') => {
-    const note = window.prompt(decision === 'VERIFIED' ? 'Optional approval note' : 'Reason for rejection') ?? '';
-    setBusyId(payment.id);
-    try {
-      const updated = await paymentsApi.review(payment.id, decision, note);
-      setPayments((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to review payment');
-    } finally {
-      setBusyId('');
-    }
-  };
   const extend = async (payment: VendorPayment) => {
     setBusyId(payment.id);
     try {
-      const updated = await paymentsApi.extend(payment.id);
+      const updated = await paymentsApi.extend(payment.id, { days: 7 });
       setPayments((current) => current.map((item) => (item.id === updated.id ? updated : item)));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to extend the deadline');
@@ -136,9 +126,10 @@ export function AdminPaymentsPage() {
                   <td className="px-4 py-4">
                     <div className="flex flex-wrap gap-2">
                       {payment.status === 'PENDING_REVIEW' && <>
-                        <button disabled={busyId === payment.id} onClick={() => void review(payment, 'VERIFIED')} className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Verify paid</button>
-                        <button disabled={busyId === payment.id} onClick={() => void review(payment, 'REJECTED')} className="rounded-md bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Reject</button>
-                        <button disabled={busyId === payment.id} onClick={() => void extend(payment)} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">Extend 7d</button>
+                        <button disabled={busyId === payment.id} onClick={() => setReviewing({ payment, decision: 'VERIFIED' })} className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Verify paid</button>
+                        <button disabled={busyId === payment.id} onClick={() => setReviewing({ payment, decision: 'REJECTED' })} className="rounded-md bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Reject</button>
+                        <button disabled={busyId === payment.id} onClick={() => setReviewing({ payment, decision: 'ADJUST' })} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">Adjust</button>
+                        <button disabled={busyId === payment.id} onClick={() => void extend(payment)} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">+7d</button>
                       </>}
                       {payment.status !== 'PENDING_REVIEW' && <span className="text-xs text-slate-500">Reviewed{payment.reviewNote ? ` · ${payment.reviewNote}` : ''}</span>}
                     </div>
@@ -148,6 +139,7 @@ export function AdminPaymentsPage() {
             })}
           </tbody>
         </table>
+        {reviewing && <PaymentReviewModal payment={reviewing.payment} onClose={() => setReviewing(null)} onSaved={(updated) => { setPayments((current) => current.map((item) => (item.id === updated.id ? updated : item))); setReviewing(null); setBusyId(''); }} />}
         {visible.length === 0 && <p className="p-8 text-center text-sm text-slate-500">{payments.length === 0 ? 'No payment records found.' : 'No payments match this filter.'}</p>}
       </div>
     </div>
