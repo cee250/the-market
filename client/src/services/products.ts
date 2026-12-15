@@ -9,6 +9,8 @@ export const productsApi = {
   async categories() { return (await request<any[]>('/categories', {}, '')).map(mapCategory); },
   async toggleCategory(id: string, isActive: boolean) { return request<{ id: string; isActive: boolean }>(`/categories/admin/${id}`, { method: 'PATCH', body: JSON.stringify({ isActive }) }, 'admin'); },
   async createSubcategory(categoryId: string, name: string) { return request<{ id: string; name: string; slug: string }>(`/categories/admin/${categoryId}/subcategories`, { method: 'POST', body: JSON.stringify({ name }) }, 'admin'); },
+  async deleteCategory(id: string) { return request<{ deleted: boolean }>(`/categories/admin/${id}`, { method: 'DELETE' }, 'admin'); },
+  async deleteSubcategory(categoryId: string, subcategoryId: string) { return request<{ deleted: boolean }>(`/categories/admin/${categoryId}/subcategories/${subcategoryId}`, { method: 'DELETE' }, 'admin'); },
   async createCategory(name: string) { return mapCategory(await request<any>('/categories/admin', { method: 'POST', body: JSON.stringify({ name }) }, 'admin')); },
   async mine() { return (await request<any[]>('/products/mine')).map(mapProduct); },
   async create(input: Record<string, unknown>) { return mapProduct(await request<any>('/products', { method: 'POST', body: JSON.stringify(input) })); },

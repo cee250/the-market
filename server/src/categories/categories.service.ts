@@ -119,6 +119,24 @@ export class CategoriesService {
     return { id, isActive };
   }
 
+  async deleteCategory(admin: AuthUser, id: string) {
+    this.assertAdmin(admin);
+    const category = await this.db.connection('categories').where({ id }).first();
+    if (!category) throw new NotFoundException('Category not found');
+    await this.db.connection('categories').where({ id }).del();
+    await this.db.connection('audit_logs').insert({ actor_id: admin.id, action: 'CATEGORY_DELETED', entity: 'category', entity_id: id, metadata: { name: category.name } });
+    return { deleted: true };
+  }
+
+  async deleteSubcategory(admin: AuthUser, categoryId: string, subcategoryId: string) {
+    this.assertAdmin(admin);
+    const subcategory = await this.db.connection('subcategories').where({ id: subcategoryId, category_id: categoryId }).first();
+    if (!subcategory) throw new NotFoundException('Subcategory not found');
+    await this.db.connection('subcategories').where({ id: subcategoryId, category_id: categoryId }).del();
+    await this.db.connection('audit_logs').insert({ actor_id: admin.id, action: 'SUBCATEGORY_DELETED', entity: 'subcategory', entity_id: subcategoryId, metadata: { categoryId, name: subcategory.name } });
+    return { deleted: true };
+  }
+
   private assertAdmin(user: AuthUser) { if (user.role !== 'ADMIN') throw new ForbiddenException('Only admins can manage categories'); }
   private slug(value: string) { return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 }
