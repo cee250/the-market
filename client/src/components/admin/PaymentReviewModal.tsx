@@ -32,6 +32,7 @@ export function PaymentReviewModal({ payment, onClose, onSaved }: Props) {
   const [amount, setAmount] = useState(String(payment.amount));
   const [dueDate, setDueDate] = useState(toDateInput(payment.paymentDueAt) || new Date(Date.now() + 7 * DAY_MS).toISOString().slice(0, 10));
   const [note, setNote] = useState('');
+  const [internalNote, setInternalNote] = useState(payment.adminNote ?? '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -42,7 +43,7 @@ export function PaymentReviewModal({ payment, onClose, onSaved }: Props) {
     if (!Number.isFinite(parsedAmount) || parsedAmount < 0) { setError('Enter the amount actually received.'); return; }
     setBusy(true);
     try {
-      const options = { amount: parsedAmount, paymentDueAt: fromDateInput(dueDate) };
+      const options = { amount: parsedAmount, paymentDueAt: fromDateInput(dueDate), adminNote: internalNote.trim() };
       const updated = decision === 'ADJUST'
         ? await paymentsApi.adjust(payment.id, options)
         : await paymentsApi.review(payment.id, decision as 'VERIFIED' | 'REJECTED', note.trim() || undefined, options);
