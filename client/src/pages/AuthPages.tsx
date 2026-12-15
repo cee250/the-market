@@ -23,7 +23,7 @@ export function RegisterPage() {
   const [searchParams] = useSearchParams();
   const redirect = searchParams.get('redirect') ?? '/';
   const navigate = useNavigate();
-  const { register } = useAuth();
+  const { register, logout } = useAuth();
   const { toast } = useToast();
   const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [confirm, setConfirm] = useState('');
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
@@ -37,7 +37,10 @@ export function RegisterPage() {
     try {
       const result = await register(name.trim(), email.trim(), password);
       toast(`Welcome to Market, ${result.user.name.split(' ')[0]}! Check your email to verify your account.`);
-      navigate(redirect, { replace: true });
+      // Registration issues a session server-side; drop it so the new account
+      // starts with an explicit sign-in and the sign-in page reflects reality.
+      await logout();
+      navigate(`/login?redirect=${encodeURIComponent(redirect)}`, { replace: true });
     } catch (err) { setError(err instanceof Error ? err.message : 'Unable to create account'); }
     finally { setBusy(false); }
   };
