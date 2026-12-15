@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { IsBoolean, IsInt, IsOptional, IsString, Min, MinLength } from 'class-validator';
 import type { Request } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
@@ -32,4 +32,12 @@ export class CategoriesController {
   @UseGuards(AuthGuard, RolesGuard)
   @Roles('ADMIN')
   toggle(@Req() request: RequestWithUser, @Param('id') id: string, @Body() body: ActiveDto) { return this.categories.setCategoryActive(request.user, id, body.isActive); }
+  @Delete('admin/:id')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  deleteCategory(@Req() request: RequestWithUser, @Param('id') id: string) { return this.categories.deleteCategory(request.user, id); }
+  @Delete('admin/:id/subcategories/:subcategoryId')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  deleteSubcategory(@Req() request: RequestWithUser, @Param('id') id: string, @Param('subcategoryId') subcategoryId: string) { return this.categories.deleteSubcategory(request.user, id, subcategoryId); }
 }
