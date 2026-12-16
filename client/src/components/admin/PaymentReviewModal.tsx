@@ -9,11 +9,6 @@ function toDateInput(value?: string | null) {
   return new Date(value).toISOString().slice(0, 10);
 }
 
-function formatDate(value?: string | null) {
-  if (!value) return '';
-  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value));
-}
-
 function fromDateInput(value: string) {
   return value ? new Date(`${value}T00:00:00.000Z`).toISOString() : undefined;
 }
@@ -28,10 +23,9 @@ interface Props {
 
 /**
  * Manual payment review: the admin records the amount actually received (which
- * may differ from the package price) and chooses an explicit expiry date.
- * Reviewed payments open the same dialog in correction mode — the amount and
- * the internal note stay editable, while the decision and the deadline are
- * locked.
+ * may differ from the package price) and sets an explicit expiry date. Reviewed
+ * payments open the same dialog in correction mode — the decision is final,
+ * but the amount, the expiry date and the internal note can still be corrected.
  */
 export function PaymentReviewModal({ payment, onClose, onSaved }: Props) {
   const reviewed = payment.status !== 'PENDING_REVIEW';
@@ -50,7 +44,7 @@ export function PaymentReviewModal({ payment, onClose, onSaved }: Props) {
     if (!Number.isFinite(parsedAmount) || parsedAmount < 0) { setError('Enter the amount actually received.'); return; }
     setBusy(true);
     try {
-      const options = { amount: parsedAmount, ...(reviewed ? {} : { paymentDueAt: fromDateInput(dueDate) }), adminNote: internalNote.trim() };
+      const options = { amount: parsedAmount, paymentDueAt: fromDateInput(dueDate), adminNote: internalNote.trim() };
       const updated = reviewed || decision === 'ADJUST'
         ? await paymentsApi.adjust(payment.id, options)
         : await paymentsApi.review(payment.id, decision as 'VERIFIED' | 'REJECTED', note.trim() || undefined, options);
@@ -97,19 +91,11 @@ export function PaymentReviewModal({ payment, onClose, onSaved }: Props) {
             <input type="number" min={0} step="1" required value={amount} onChange={(event) => setAmount(event.target.value)} className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-emerald-400/60" />
             <span className="mt-1 block text-[11px] text-slate-500">Recorded amount was {payment.amount.toLocaleString()} {payment.currency}.</span>
           </label>
-          {reviewed ? (
-            <div>
-              <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400">Payment expiry</span>
-              <p className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-300">{formatDate(payment.paymentDueAt) || 'Not set'}</p>
-              <span className="mt-1 block text-[11px] text-slate-500">Locked: only payments awaiting review can be extended.</span>
-            </div>
-          ) : (
-            <label>
-              <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400">Payment expiry</span>
-              <input type="date" required value={dueDate} onChange={(event) => setDueDate(event.target.value)} className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-emerald-400/60" />
-              <span className="mt-1 block text-[11px] text-slate-500">The countdown on payment records starts from this date.</span>
-            </label>
-          )}
+          <label>
+            <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400">Payment expiry</span>
+            <input type="date" required value={dueDate} onChange={(event) => setDueDate(event.target.value)} className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-emerald-400/60" />
+            <span className="mt-1 block text-[11px] text-slate-500">{reviewed ? 'Set an explicit date — the countdown and overdue badge follow it.' : 'The countdown on payment records starts from this date.'}</span>
+          </label>
           {!reviewed && (
             <label className="sm:col-span-2">
               <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400">Review note (optional)</span>

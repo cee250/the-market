@@ -134,7 +134,7 @@ export function AdminPaymentsPage() {
                         <button disabled={busyId === payment.id} onClick={() => setReviewing({ payment, decision: 'REJECTED' })} className="rounded-md bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Reject</button>
                         <button disabled={busyId === payment.id} onClick={() => void extend(payment)} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">+7d</button>
                       </>}
-                      <button disabled={busyId === payment.id} onClick={() => setReviewing({ payment, decision: 'ADJUST' })} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">Adjust{payment.status === 'PENDING_REVIEW' ? '' : ' amount'}</button>
+                      <button disabled={busyId === payment.id} onClick={() => setReviewing({ payment, decision: 'ADJUST' })} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">Adjust</button>
                       {payment.status !== 'PENDING_REVIEW' && <span className="text-xs text-slate-500">Reviewed{payment.reviewNote ? ` · ${payment.reviewNote}` : ''}</span>}
                     </div>
                   </td>
