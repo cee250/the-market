@@ -22,7 +22,7 @@ export function Layout() {
   const isolatedVendor = pathname.startsWith('/vendor') && pathname !== '/vendor/login' && pathname !== '/vendor/pending';
   const authScreen = pathname === '/login' || pathname === '/vendor/login' || pathname === '/register' || pathname === '/register/vendor';
   if (adminLogin) return <div className="min-h-screen bg-slate-950"><ScrollToTop /><Seo /><Outlet /></div>;
-  if (isolatedAdmin) return <div className="min-h-screen bg-slate-950"><ScrollToTop /><Seo />{pathname === '/admin' ? <Outlet /> : <AdminNavigation><Outlet /></AdminNavigation>}</div>;
+  if (isolatedAdmin) return <div className="min-h-screen bg-forest-950"><ScrollToTop /><Seo />{pathname === '/admin' ? <Outlet /> : <AdminNavigation><Outlet /></AdminNavigation>}</div>;
   if (isolatedVendor) return <div className="min-h-screen bg-slate-50"><ScrollToTop /><Seo /><VendorNavigation><Outlet /></VendorNavigation></div>;
   return (
     <div className="flex min-h-screen flex-col">
