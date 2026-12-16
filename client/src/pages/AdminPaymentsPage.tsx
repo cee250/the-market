@@ -10,8 +10,8 @@ type PaymentFilter = 'ALL' | 'PENDING_REVIEW' | 'VERIFIED' | 'REJECTED';
 const FILTERS: PaymentFilter[] = ['ALL', 'PENDING_REVIEW', 'VERIFIED', 'REJECTED'];
 const DAY_MS = 86400000;
 
-const statusTone: Record<string, string> = { PENDING_REVIEW: 'bg-amber-50 text-amber-700', VERIFIED: 'bg-emerald-50 text-emerald-700', REJECTED: 'bg-rose-50 text-rose-700' };
-const vendorTone: Record<string, string> = { PENDING_PAYMENT: 'bg-slate-100 text-slate-600', PENDING_APPROVAL: 'bg-sky-50 text-sky-700', ACTIVE: 'bg-emerald-50 text-emerald-700', SUSPENDED: 'bg-amber-50 text-amber-700', DEACTIVATED: 'bg-rose-50 text-rose-700' };
+const statusTone: Record<string, string> = { PENDING_REVIEW: 'bg-amber-950/50 text-amber-300', VERIFIED: 'bg-emerald-950/50 text-emerald-300', REJECTED: 'bg-rose-950/50 text-rose-300' };
+const vendorTone: Record<string, string> = { PENDING_PAYMENT: 'bg-forest-800 text-forest-300', PENDING_APPROVAL: 'bg-sky-950/50 text-sky-300', ACTIVE: 'bg-emerald-950/50 text-emerald-300', SUSPENDED: 'bg-amber-950/50 text-amber-300', DEACTIVATED: 'bg-rose-950/50 text-rose-300' };
 
 function formatDate(value?: string | null) {
   if (!value) return '—';
@@ -71,71 +71,71 @@ export function AdminPaymentsPage() {
   if (!user || user.role !== 'ADMIN') return <div className="mx-auto max-w-xl px-4 py-16 text-center"><h1 className="text-xl font-bold">Admin access required</h1><Link to="/admin/login" className="mt-4 inline-block font-semibold text-emerald-700">Sign in</Link></div>;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-7xl bg-forest-950 px-4 py-10 sm:px-6">
       <div className="flex items-center gap-3">
-        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-900 text-white"><ShieldCheck size={22} /></span>
+        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-forest-800 text-forest-100"><ShieldCheck size={22} /></span>
         <div>
-          <h1 className="text-xl font-extrabold text-slate-900">Vendor payments</h1>
-          <p className="text-sm text-slate-500">Track what each vendor paid, whether it was received, and how much time remains before the payment window closes.</p>
+          <h1 className="text-xl font-extrabold text-forest-50">Vendor payments</h1>
+          <p className="text-sm text-forest-300">Track what each vendor paid, whether it was received, and how much time remains before the payment window closes.</p>
         </div>
       </div>
-      {error && <p className="mt-5 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+      {error && <p className="mt-5 rounded-lg bg-rose-950/40 p-3 text-sm text-rose-200">{error}</p>}
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Awaiting review" value={stats.pending} detail="Submitted payments" icon={Clock} tone="bg-amber-50 text-amber-700" />
-        <Stat label="Verified" value={stats.verified} detail={`${stats.verifiedTotal.toLocaleString()} ${stats.currency} received`} icon={ShieldCheck} tone="bg-emerald-50 text-emerald-700" />
-        <Stat label="Rejected" value={stats.rejected} detail="Returned to vendor" icon={AlertTriangle} tone="bg-rose-50 text-rose-700" />
-        <Stat label="Overdue" value={stats.overdue} detail="Past the payment deadline" icon={AlertTriangle} tone="bg-rose-50 text-rose-700" />
+        <Stat label="Awaiting review" value={stats.pending} detail="Submitted payments" icon={Clock} tone="bg-amber-950/50 text-amber-300" />
+        <Stat label="Verified" value={stats.verified} detail={`${stats.verifiedTotal.toLocaleString()} ${stats.currency} received`} icon={ShieldCheck} tone="bg-emerald-950/50 text-emerald-300" />
+        <Stat label="Rejected" value={stats.rejected} detail="Returned to vendor" icon={AlertTriangle} tone="bg-rose-950/50 text-rose-300" />
+        <Stat label="Overdue" value={stats.overdue} detail="Past the payment deadline" icon={AlertTriangle} tone="bg-rose-950/50 text-rose-300" />
       </div>
       <div className="mt-6 flex flex-wrap gap-2">
         {FILTERS.map((option) => {
           const count = option === 'ALL' ? payments.length : payments.filter((payment) => payment.status === option).length;
           return (
-            <button key={option} type="button" onClick={() => setFilter(option)} className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold ${filter === option ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}>
+            <button key={option} type="button" onClick={() => setFilter(option)} className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold ${filter === option ? 'border-forest-500 bg-forest-600 text-forest-50' : 'border-forest-700 bg-forest-800 text-forest-300 hover:border-forest-500'}`}>
               {option === 'ALL' ? 'All' : option.toLowerCase().replaceAll('_', ' ')} <span className="ml-1 opacity-70">{count}</span>
             </button>
           );
         })}
       </div>
-      <div className="mt-5 overflow-x-auto rounded-2xl border border-slate-100 bg-white shadow-sm">
+      <div className="mt-5 overflow-x-auto rounded-2xl border border-forest-800 bg-forest-900">
         <table className="min-w-full text-left text-sm">
-          <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+          <thead className="border-b border-forest-800 bg-forest-800 text-xs uppercase tracking-wide text-forest-300">
             <tr><th className="px-4 py-3">Vendor</th><th className="px-4 py-3">Package</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Balance</th><th className="px-4 py-3">Submitted</th><th className="px-4 py-3">Payment deadline</th><th className="px-4 py-3">Vendor status</th><th className="px-4 py-3">Payment status</th><th className="px-4 py-3">Reviewed</th><th className="px-4 py-3">Actions</th></tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-forest-800">
             {visible.map((payment) => {
               const overdue = payment.status === 'PENDING_REVIEW' && payment.paymentDueAt && new Date(payment.paymentDueAt).getTime() < Date.now();
               const paid = paidByVendor.get(payment.vendorEmail || payment.vendorName || payment.id);
               return (
                 <tr key={payment.id}>
                   <td className="px-4 py-4">
-                    <div className="font-semibold text-slate-800">{payment.vendorName}</div>
-                    <div className="text-xs text-slate-500">{payment.vendorEmail}<br />{payment.businessName}</div>
-                    {paid !== undefined && <div className="mt-1 text-[11px] font-semibold text-emerald-600">Paid to date: {paid.toLocaleString()} {payment.currency}</div>}
-                    {payment.adminNote && <div className="mt-1 max-w-[260px] text-[11px] italic text-slate-500">“{payment.adminNote}”</div>}
+                    <div className="font-semibold text-forest-100">{payment.vendorName}</div>
+                    <div className="text-xs text-forest-400">{payment.vendorEmail}<br />{payment.businessName}</div>
+                    {paid !== undefined && <div className="mt-1 text-[11px] font-semibold text-emerald-400">Paid to date: {paid.toLocaleString()} {payment.currency}</div>}
+                    {payment.adminNote && <div className="mt-1 max-w-[260px] text-[11px] italic text-forest-400">“{payment.adminNote}”</div>}
                   </td>
-                  <td className="px-4 py-4 text-xs text-slate-600">{payment.packageName}</td>
-                  <td className="px-4 py-4 font-semibold text-slate-800">{payment.amount.toLocaleString()} {payment.currency}</td>
+                  <td className="px-4 py-4 text-xs text-forest-300">{payment.packageName}</td>
+                  <td className="px-4 py-4 font-semibold text-forest-100">{payment.amount.toLocaleString()} {payment.currency}</td>
                   <td className="px-4 py-4 text-xs font-semibold">
                     {payment.packagePrice === null || payment.packagePrice === undefined ? '—' : (() => { const remaining = payment.packagePrice - payment.amount; return remaining > 0 ? `${remaining.toLocaleString()} ${payment.currency} left` : remaining === 0 ? 'Settled' : `${Math.abs(remaining).toLocaleString()} ${payment.currency} overpaid`; })()}
                   </td>
-                  <td className="px-4 py-4 text-xs text-slate-500">{payment.paymentMethod}<br />{payment.reference || 'No reference'}{payment.notes ? <div className="mt-1 text-[11px] text-slate-400">{payment.notes}</div> : null}</td>
-                  <td className="px-4 py-4 text-xs text-slate-500">{formatDate(payment.submittedAt)}</td>
-                  <td className={`px-4 py-4 text-xs font-semibold ${overdue ? 'text-rose-600' : 'text-slate-600'}`}>
+                  <td className="px-4 py-4 text-xs text-forest-400">{payment.paymentMethod}<br />{payment.reference || 'No reference'}{payment.notes ? <div className="mt-1 text-[11px] text-forest-400">{payment.notes}</div> : null}</td>
+                  <td className="px-4 py-4 text-xs text-forest-400">{formatDate(payment.submittedAt)}</td>
+                  <td className={`px-4 py-4 text-xs font-semibold ${overdue ? 'text-rose-400' : 'text-forest-300'}`}>
                     {overdue && <AlertTriangle size={12} className="mr-1 inline" />}
                     {dueLabel(payment)}
                   </td>
-                  <td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${vendorTone[payment.vendorStatus ?? ''] ?? 'bg-slate-100 text-slate-500'}`}>{payment.vendorStatus ?? 'Unknown'}</span></td>
-                  <td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${statusTone[payment.status] ?? 'bg-slate-100 text-slate-500'}`}>{payment.status.replaceAll('_', ' ')}</span></td>
-                  <td className="px-4 py-4 text-xs text-slate-500">{payment.reviewerName ? `${payment.reviewerName} · ${formatDate(payment.reviewedAt)}` : '—'}</td>
+                  <td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${vendorTone[payment.vendorStatus ?? ''] ?? 'bg-forest-800 text-forest-300'}`}>{payment.vendorStatus ?? 'Unknown'}</span></td>
+                  <td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${statusTone[payment.status] ?? 'bg-forest-800 text-forest-300'}`}>{payment.status.replaceAll('_', ' ')}</span></td>
+                  <td className="px-4 py-4 text-xs text-forest-400">{payment.reviewerName ? `${payment.reviewerName} · ${formatDate(payment.reviewedAt)}` : '—'}</td>
                   <td className="px-4 py-4">
                     <div className="flex flex-wrap gap-2">
                       {payment.status === 'PENDING_REVIEW' && <>
                         <button disabled={busyId === payment.id} onClick={() => setReviewing({ payment, decision: 'VERIFIED' })} className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Verify paid</button>
                         <button disabled={busyId === payment.id} onClick={() => setReviewing({ payment, decision: 'REJECTED' })} className="rounded-md bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Reject</button>
-                        <button disabled={busyId === payment.id} onClick={() => void extend(payment)} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">+7d</button>
+                        <button disabled={busyId === payment.id} onClick={() => void extend(payment)} className="rounded-md border border-forest-700 px-3 py-1.5 text-xs font-semibold text-forest-200 disabled:opacity-50">+7d</button>
                       </>}
-                      <button disabled={busyId === payment.id} onClick={() => setReviewing({ payment, decision: 'ADJUST' })} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">Adjust</button>
-                      {payment.status !== 'PENDING_REVIEW' && <span className="text-xs text-slate-500">Reviewed{payment.reviewNote ? ` · ${payment.reviewNote}` : ''}</span>}
+                      <button disabled={busyId === payment.id} onClick={() => setReviewing({ payment, decision: 'ADJUST' })} className="rounded-md border border-forest-700 px-3 py-1.5 text-xs font-semibold text-forest-200 disabled:opacity-50">Adjust</button>
+                      {payment.status !== 'PENDING_REVIEW' && <span className="text-xs text-forest-400">Reviewed{payment.reviewNote ? ` · ${payment.reviewNote}` : ''}</span>}
                     </div>
                   </td>
                 </tr>
@@ -144,7 +144,7 @@ export function AdminPaymentsPage() {
           </tbody>
         </table>
         {reviewing && <PaymentReviewModal payment={reviewing.payment} onClose={() => setReviewing(null)} onSaved={(updated) => { setPayments((current) => current.map((item) => (item.id === updated.id ? updated : item))); setReviewing(null); setBusyId(''); }} />}
-        {visible.length === 0 && <p className="p-8 text-center text-sm text-slate-500">{payments.length === 0 ? 'No payment records found.' : 'No payments match this filter.'}</p>}
+        {visible.length === 0 && <p className="p-8 text-center text-sm text-forest-400">{payments.length === 0 ? 'No payment records found.' : 'No payments match this filter.'}</p>}
       </div>
     </div>
   );
@@ -152,10 +152,10 @@ export function AdminPaymentsPage() {
 
 function Stat({ label, value, detail, icon: Icon, tone }: { label: string; value: number | string; detail: string; icon: typeof Clock; tone: string }) {
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-      <div className="flex items-center justify-between"><p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</p><span className={`rounded-lg p-1.5 ${tone}`}><Icon size={15} /></span></div>
-      <p className="mt-3 text-2xl font-extrabold text-slate-900">{value}</p>
-      <p className="mt-1 text-xs text-slate-500">{detail}</p>
+    <div className="rounded-2xl border border-forest-800 bg-forest-900 p-5">
+      <div className="flex items-center justify-between"><p className="text-xs font-semibold uppercase tracking-wide text-forest-300">{label}</p><span className={`rounded-lg p-1.5 ${tone}`}><Icon size={15} /></span></div>
+      <p className="mt-3 text-2xl font-extrabold text-forest-50">{value}</p>
+      <p className="mt-1 text-xs text-forest-400">{detail}</p>
     </div>
   );
 }

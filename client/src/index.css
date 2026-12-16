@@ -4,6 +4,19 @@
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
+  /* admin forest surfaces */
+  --color-forest-950: #08130e;
+  --color-forest-900: #0c1f16;
+  --color-forest-800: #112a1e;
+  --color-forest-700: #17382a;
+  --color-forest-600: #1e4a36;
+  --color-forest-500: #2a6b50;
+  --color-forest-400: #3f8a6c;
+  --color-forest-300: #6aa98a;
+  --color-forest-200: #a9d3bf;
+  --color-forest-100: #d9ece2;
+  --color-forest-50: #f0f8f3;
+
   --animate-fade-in: fade-in 0.4s ease-out both;
   --animate-toast-in: toast-in 0.25s ease-out both;
   --animate-scale-in: scale-in 0.3s ease-out both;
