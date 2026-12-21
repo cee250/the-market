@@ -4,9 +4,14 @@ interface AuthResponse { user: User; verificationToken?: string }
 const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_URL}/api${path}`, { ...init, credentials: 'include', headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) } });
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api${path}`, { ...init, credentials: 'include', headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) } });
+  } catch {
+    throw new Error('Could not reach the server. Please check your connection and try again.');
+  }
   const body = await response.json().catch(() => null) as { message?: string | string[] } | T | null;
-  if (!response.ok) { const message = body && typeof body === 'object' && 'message' in body ? body.message : undefined; throw new Error(Array.isArray(message) ? message.join(', ') : message || 'Request failed'); }
+  if (!response.ok) { const message = body && typeof body === 'object' && 'message' in body ? body.message : undefined; throw new Error(Array.isArray(message) ? message.join(', ') : message || `Request failed (${response.status}). Please try again.`); }
   return body as T;
 }
 
