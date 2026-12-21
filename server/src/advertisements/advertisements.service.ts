@@ -213,6 +213,9 @@ export class AdvertisementsService {
    */
   async uploadLocalImage(admin: AuthUser, file?: UploadedImage) {
     this.assertAdmin(admin);
+    if (process.env.NETLIFY || process.env.NETLIFY_FUNCTION_NAME) {
+      throw new ServiceUnavailableException('Cloudinary is not configured on this server and local file storage is unavailable in this deployment — set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET');
+    }
     if (!file?.buffer?.length) throw new BadRequestException('No image file was provided');
     const extension = LOCAL_IMAGE_EXTENSIONS[file.mimetype];
     if (!extension) throw new BadRequestException('Only JPG, PNG, WebP, GIF or AVIF images are supported');
