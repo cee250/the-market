@@ -4,6 +4,15 @@ import { advertisementsApi, type Advertisement, type AdvertisementInput } from '
 
 const DAY_MS = 86400000;
 
+/** Bare domains ("partner-shop.com") become https links; internal paths stay as-is. */
+function normalizeLink(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.startsWith('/') || trimmed.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+    return trimmed || null;
+  }
+  return `https://${trimmed}`;
+}
+
 function toDateInput(value?: string | null) {
   if (!value) return '';
   return new Date(value).toISOString().slice(0, 10);
@@ -92,7 +101,7 @@ export function AdvertisementFormModal({
       advertiserName: advertiserName.trim(),
       title: title.trim(),
       imageUrl: imageUrl.trim(),
-      linkUrl: linkUrl.trim() || null,
+      linkUrl: normalizeLink(linkUrl),
       amount: parsedAmount,
       amountPaid: parsedPaid ?? 0,
       expiresAt: expiresDate ? new Date(`${expiresDate}T23:59:59.000Z`).toISOString() : null,
@@ -143,12 +152,13 @@ export function AdvertisementFormModal({
           <p className="mt-1 text-xs text-forest-400">{uploading ? 'Uploading…' : 'Upload a banner picture, or paste its URL below.'}</p>
           {uploadError && <p className="mt-1.5 text-xs font-semibold text-rose-300">{uploadError}</p>}
           <input value={imageUrl} onChange={(event) => { setImageUrl(event.target.value); setUploadError(''); }} placeholder="https://… image URL" className={inputClass} />
-          {imageUrl.trim() && <img src={imageUrl} alt="" className="mt-3 h-36 w-full rounded-xl border border-forest-800 object-cover" />}
+          {imageUrl.trim() && <img src={imageUrl} alt="" className="mt-3 max-h-72 w-full rounded-xl border border-forest-800 bg-forest-950 object-contain" />}
         </div>
 
         <label className="mt-4 block text-sm font-medium text-forest-200">
-          Click destination (optional)
-          <input value={linkUrl} onChange={(event) => setLinkUrl(event.target.value)} placeholder="https://partner.example or /shop" className={inputClass} />
+          Advertiser website link (optional)
+          <input value={linkUrl} onChange={(event) => setLinkUrl(event.target.value)} placeholder="e.g. partner-shop.com — or /shop for a page on this site" className={inputClass} />
+          <span className="mt-1 block text-xs font-normal text-forest-400">Visitors who click this picture will be taken to this link. Leave empty if the advertiser has no website — the picture will still show.</span>
         </label>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
