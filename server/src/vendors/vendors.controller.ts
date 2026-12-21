@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
-import { IsEmail, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
 import type { Request } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import { AuthUser } from '../auth/auth.service';
@@ -15,6 +15,15 @@ class VendorActionDto {
   @IsOptional()
   @IsString()
   note?: string;
+
+  @IsOptional()
+  @IsUUID()
+  packageId?: string;
+}
+
+class ChangePackageDto {
+  @IsUUID()
+  packageId!: string;
 }
 
 class CreateVendorDto {
@@ -43,7 +52,12 @@ export class VendorsController {
 
   @Post('admin/:id/action')
   action(@Req() request: RequestWithUser, @Param('id') id: string, @Body() body: VendorActionDto) {
-    return this.vendors.transition(request.user, id, body.action, body.note);
+    return this.vendors.transition(request.user, id, body.action, body.note, body.packageId);
+  }
+
+  @Post('admin/:id/package')
+  changePackage(@Req() request: RequestWithUser, @Param('id') id: string, @Body() body: ChangePackageDto) {
+    return this.vendors.changePackage(request.user, id, body.packageId);
   }
 
   @Delete('admin/:id')

@@ -9,14 +9,28 @@ export class SubscriptionsService {
   async activateForVendor(trx: any, vendorProfileId: string, adminId: string) {
     const payment = await trx('vendor_payments as vp').join('packages as p', 'p.id', 'vp.package_id').where({ 'vp.vendor_profile_id': vendorProfileId, 'vp.status': 'VERIFIED' }).orderBy('vp.reviewed_at', 'desc').select('vp.id as payment_id', 'vp.amount', 'vp.currency', 'p.id as package_id', 'p.duration_days').first();
     if (!payment) throw new ForbiddenException('Vendor has no verified package payment');
+    await this.applySubscription(trx, vendorProfileId, adminId, { packageId: payment.package_id, paymentId: payment.payment_id, amount: payment.amount, currency: payment.currency, durationDays: payment.duration_days, source: 'verified-payment' });
+  }
+
+  /** Subscription start for a package explicitly chosen by an admin at activation. */
+  async activateForVendorWithPackage(trx: any, vendorProfileId: string, adminId: string, packageId: string, paymentId?: string) {
+    const pkg = await trx('packages').where({ id: packageId }).first();
+    if (!pkg) throw new NotFoundException('Package not found');
+    const payment = paymentId
+      ? await trx('vendor_payments').where({ id: paymentId }).first()
+      : await trx('vendor_payments').where({ vendor_profile_id: vendorProfileId, status: 'VERIFIED', package_id: packageId }).orderBy('reviewed_at', 'desc').first();
+    await this.applySubscription(trx, vendorProfileId, adminId, { packageId: pkg.id, paymentId: payment?.id ?? null, amount: payment?.amount ?? pkg.price, currency: payment?.currency ?? pkg.currency, durationDays: pkg.duration_days, source: 'admin-selected' });
+  }
+
+  private async applySubscription(trx: any, vendorProfileId: string, adminId: string, input: { packageId: string; paymentId: string | null; amount: number; currency: string; durationDays: number; source: string }) {
     const current = await trx('subscriptions').where({ vendor_profile_id: vendorProfileId }).first();
     const start = new Date();
-    const end = new Date(start.getTime() + Number(payment.duration_days) * 24 * 60 * 60 * 1000);
+    const end = new Date(start.getTime() + Number(input.durationDays) * 24 * 60 * 60 * 1000);
     const [subscription] = current
-      ? await trx('subscriptions').where({ vendor_profile_id: vendorProfileId }).update({ package_id: payment.package_id, payment_id: payment.payment_id, amount: payment.amount, currency: payment.currency, start_date: start, end_date: end, status: 'ACTIVE', updated_at: trx.fn.now() }).returning('*')
-      : await trx('subscriptions').insert({ vendor_profile_id: vendorProfileId, package_id: payment.package_id, payment_id: payment.payment_id, amount: payment.amount, currency: payment.currency, start_date: start, end_date: end, status: 'ACTIVE' }).returning('*');
-    await trx('subscription_renewals').insert({ subscription_id: subscription.id, vendor_profile_id: vendorProfileId, package_id: payment.package_id, payment_id: payment.payment_id, amount: payment.amount, currency: payment.currency, start_date: start, end_date: end, approved_by: adminId });
-    await trx('audit_logs').insert({ actor_id: adminId, action: 'SUBSCRIPTION_ACTIVATED', entity: 'subscription', entity_id: subscription.id, metadata: { vendorProfileId, paymentId: payment.payment_id, packageId: payment.package_id, startDate: start.toISOString(), endDate: end.toISOString() } });
+      ? await trx('subscriptions').where({ vendor_profile_id: vendorProfileId }).update({ package_id: input.packageId, payment_id: input.paymentId, amount: input.amount, currency: input.currency, start_date: start, end_date: end, status: 'ACTIVE', updated_at: trx.fn.now() }).returning('*')
+      : await trx('subscriptions').insert({ vendor_profile_id: vendorProfileId, package_id: input.packageId, payment_id: input.paymentId, amount: input.amount, currency: input.currency, start_date: start, end_date: end, status: 'ACTIVE' }).returning('*');
+    await trx('subscription_renewals').insert({ subscription_id: subscription.id, vendor_profile_id: vendorProfileId, package_id: input.packageId, payment_id: input.paymentId, amount: input.amount, currency: input.currency, start_date: start, end_date: end, approved_by: adminId });
+    await trx('audit_logs').insert({ actor_id: adminId, action: 'SUBSCRIPTION_ACTIVATED', entity: 'subscription', entity_id: subscription.id, metadata: { vendorProfileId, paymentId: input.paymentId, packageId: input.packageId, source: input.source, startDate: start.toISOString(), endDate: end.toISOString() } });
   }
 
   async getForVendor(user: AuthUser) {
