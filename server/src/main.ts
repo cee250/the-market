@@ -3,6 +3,9 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { static as expressStatic } from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import { AppModule } from './app.module';
 
@@ -18,6 +21,12 @@ export async function createApp() {
 
   const httpAdapter = app.getHttpAdapter().getInstance();
   httpAdapter.disable('x-powered-by');
+  // Locally uploaded advertisement pictures (fallback when Cloudinary is
+  // not configured) are stored under server/uploads and served from here.
+  const uploadsDir = join(__dirname, '..', 'uploads');
+  mkdirSync(uploadsDir, { recursive: true });
+  httpAdapter.use('/api/uploads', expressStatic(uploadsDir));
+  httpAdapter.use('/uploads', expressStatic(uploadsDir));
   if (runningInNetlify) {
     httpAdapter.use((request: Request, _response: Response, next: NextFunction) => {
       const raw = request.body;

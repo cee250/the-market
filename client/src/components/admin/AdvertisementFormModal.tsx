@@ -47,6 +47,7 @@ export function AdvertisementFormModal({
   const [sortOrder, setSortOrder] = useState(initial ? String(initial.sortOrder) : '');
   const [adminNote, setAdminNote] = useState(initial?.adminNote ?? '');
   const [error, setError] = useState('');
+  const [uploadError, setUploadError] = useState('');
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -66,11 +67,11 @@ export function AdvertisementFormModal({
     event.target.value = '';
     if (!file) return;
     setUploading(true);
-    setError('');
+    setUploadError('');
     try {
       setImageUrl(await advertisementsApi.uploadToCloudinary(file));
     } catch (err) {
-      setError(`${err instanceof Error ? err.message : 'Image upload failed'} — or paste an image URL below instead.`);
+      setUploadError(`${err instanceof Error ? err.message : 'Image upload failed'} — or paste an image URL below instead.`);
     } finally {
       setUploading(false);
     }
@@ -112,7 +113,8 @@ export function AdvertisementFormModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70">
+      <div className="flex min-h-full items-center justify-center p-4">
       <form onSubmit={save} className="w-full max-w-2xl rounded-2xl border border-forest-800 bg-forest-900 p-6 text-forest-100 shadow-2xl">
         <div className="flex items-start justify-between">
           <div>
@@ -123,8 +125,6 @@ export function AdvertisementFormModal({
             <X size={18} />
           </button>
         </div>
-
-        {error && <p className="mt-4 rounded-lg bg-rose-950/40 p-3 text-sm text-rose-200">{error}</p>}
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="block text-sm font-medium text-forest-200">
@@ -141,7 +141,8 @@ export function AdvertisementFormModal({
           <span className="text-sm font-medium text-forest-200">Picture *</span>
           <input type="file" accept="image/*" onChange={onFile} disabled={uploading} className="mt-1.5 block w-full text-sm text-forest-300 file:mr-3 file:rounded-lg file:border-0 file:bg-forest-700 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-forest-50 hover:file:bg-forest-600" />
           <p className="mt-1 text-xs text-forest-400">{uploading ? 'Uploading…' : 'Upload a banner picture, or paste its URL below.'}</p>
-          <input value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} placeholder="https://… image URL" className={inputClass} />
+          {uploadError && <p className="mt-1.5 text-xs font-semibold text-rose-300">{uploadError}</p>}
+          <input value={imageUrl} onChange={(event) => { setImageUrl(event.target.value); setUploadError(''); }} placeholder="https://… image URL" className={inputClass} />
           {imageUrl.trim() && <img src={imageUrl} alt="" className="mt-3 h-36 w-full rounded-xl border border-forest-800 object-cover" />}
         </div>
 
@@ -185,6 +186,8 @@ export function AdvertisementFormModal({
           <textarea value={adminNote} onChange={(event) => setAdminNote(event.target.value)} rows={2} placeholder="e.g. Paid via bank transfer; balance due Friday" className={inputClass} />
         </label>
 
+        {error && <p className="mt-5 rounded-lg bg-rose-950/40 p-3 text-sm text-rose-200">{error}</p>}
+
         <div className="mt-6 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-lg border border-forest-700 px-4 py-2.5 text-sm font-semibold text-forest-200 transition hover:border-forest-500">
             Cancel
@@ -194,6 +197,7 @@ export function AdvertisementFormModal({
           </button>
         </div>
       </form>
+      </div>
     </div>
   );
 }

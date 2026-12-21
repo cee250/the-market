@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { IsBoolean, IsDateString, IsInt, IsOptional, IsString, Min, MinLength } from 'class-validator';
 import type { Request } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
@@ -7,6 +8,7 @@ import { Roles, RolesGuard } from '../auth/roles.guard';
 import { AdvertisementsService } from './advertisements.service';
 
 type RequestWithUser = Request & { user: AuthUser };
+type UploadedImageFile = { buffer: Buffer; mimetype: string; size: number };
 
 class AdvertisementCreateDto {
   @IsString() @MinLength(2) advertiserName!: string;
@@ -59,6 +61,15 @@ export class AdvertisementsController {
   @HttpCode(200)
   signCloudinaryUpload(@Req() request: RequestWithUser) {
     return this.advertisements.signCloudinaryUpload(request.user);
+  }
+
+  /** Fallback local picture upload used when Cloudinary is not configured. */
+  @Post('admin/images/upload')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
+  uploadLocalImage(@Req() request: RequestWithUser, @UploadedFile() file: UploadedImageFile) {
+    return this.advertisements.uploadLocalImage(request.user, file);
   }
 
   @Post('admin')

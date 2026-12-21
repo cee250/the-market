@@ -76,8 +76,31 @@ export const advertisementsApi = {
       { method: 'POST' },
       'admin',
     ),
+  /** Direct multipart upload to the API's local picture storage (fallback path). */
+  async uploadLocalImage(file: File): Promise<string> {
+    const form = new FormData();
+    form.append('file', file);
+    const response = await fetch(`${API_URL}/api/advertisements/admin/images/upload`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'X-Session-Scope': 'admin' },
+      body: form,
+    });
+    const body = (await response.json().catch(() => null)) as { url?: string; message?: string | string[] } | null;
+    if (!response.ok || !body?.url) {
+      const message = Array.isArray(body?.message) ? body.message.join(' ') : body?.message;
+      throw new Error(message || 'Image upload failed');
+    }
+    return String(body.url);
+  },
+  /**
+   * Uploads via signed Cloudinary when it is configured on the server;
+   * when signing is unavailable (not configured), transparently falls
+   * back to the API's local upload so the picture still gets stored.
+   */
   async uploadToCloudinary(file: File): Promise<string> {
-    const signed = await advertisementsApi.signCloudinaryUpload();
+    const signed = await advertisementsApi.signCloudinaryUpload().catch(() => null);
+    if (!signed) return advertisementsApi.uploadLocalImage(file);
     const form = new FormData();
     form.append('file', file);
     form.append('api_key', signed.apiKey);
