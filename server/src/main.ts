@@ -35,6 +35,7 @@ export async function createApp() {
   }
   if (runningInNetlify) {
     httpAdapter.use((request: Request, _response: Response, next: NextFunction) => {
+      if (request.headers['content-type']?.includes('multipart/form-data')) return next();
       const raw = request.body;
       try {
         if (Buffer.isBuffer(raw)) request.body = JSON.parse(raw.toString('utf8')) as unknown;
