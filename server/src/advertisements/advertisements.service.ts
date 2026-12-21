@@ -217,9 +217,13 @@ export class AdvertisementsService {
     const extension = LOCAL_IMAGE_EXTENSIONS[file.mimetype];
     if (!extension) throw new BadRequestException('Only JPG, PNG, WebP, GIF or AVIF images are supported');
     const dir = advertisementsUploadsDir();
-    await mkdir(dir, { recursive: true });
     const filename = `${randomUUID()}.${extension}`;
-    await writeFile(join(dir, filename), file.buffer);
+    try {
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, filename), file.buffer);
+    } catch {
+      throw new ServiceUnavailableException('Local image storage is not available on this server — configure Cloudinary instead');
+    }
     return { url: `/api/uploads/advertisements/${filename}` };
   }
 
