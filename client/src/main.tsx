@@ -8,9 +8,11 @@ import { CartProvider } from './context/CartContext';
 import { CompareProvider } from './context/CompareContext';
 import { ToastProvider } from './context/ToastContext';
 import { WishlistProvider } from './context/WishlistContext';
+import { ThemeProvider } from './context/ThemeContext';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <ThemeProvider>
     <ToastProvider>
       <AuthProvider>
         <CartProvider>
@@ -22,5 +24,6 @@ createRoot(document.getElementById('root')!).render(
         </CartProvider>
       </AuthProvider>
     </ToastProvider>
+    </ThemeProvider>
   </StrictMode>,
 );
