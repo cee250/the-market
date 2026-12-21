@@ -259,29 +259,6 @@ export function ListingPage({ mode }: { mode: 'shop' | 'category' | 'search' }) 
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-      {/* Category hero banner */}
-      {category && (
-        <div className="relative mb-8 overflow-hidden rounded-2xl">
-          <img
-            src={category.image}
-            alt=""
-            className="h-40 w-full object-cover sm:h-48"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/40 to-transparent" />
-          <div className="absolute inset-0 flex flex-col justify-center px-6 sm:px-10">
-            <h1 className="text-2xl font-extrabold text-white sm:text-3xl">{category.name}</h1>
-            <p className="mt-1 max-w-md text-sm text-white/80">{category.description}</p>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {(category.subcategories ?? []).map((subcategory) => (
-                <Link key={subcategory.slug} to={`/category/${category.slug}?subcategory=${subcategory.slug}`} className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur transition hover:bg-white/25">
-                  {subcategory.name}
-                </Link>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
       <Breadcrumbs items={crumbs} />
       <form onSubmit={(event) => { event.preventDefault(); const value = searchText.trim(); navigate(value ? `/search?q=${encodeURIComponent(value)}` : '/shop'); }} className="mt-5 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm">
         <div className="flex flex-col gap-3 md:flex-row">

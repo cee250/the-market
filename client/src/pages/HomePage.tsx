@@ -1,106 +1,93 @@
-import { useState } from 'react';
-import { Carousel, CarouselItem } from '../components/product/Carousel';
-import { CategoryGrid } from '../components/product/CategoryGrid';
-import { HeroCarousel } from '../components/product/HeroCarousel';
-import { PromoTiles } from '../components/product/PromoTiles';
-import { PromoBanner } from '../components/product/PromoBanner';
+import { useEffect, useState } from 'react';
+import { SearchX } from 'lucide-react';
+import { AdCarousel } from '../components/ads/AdCarousel';
 import { ProductCard } from '../components/product/ProductCard';
-import { SellerBanner } from '../components/product/SellerBanner';
+import { EmptyState } from '../components/ui/EmptyState';
 import { ProductGridSkeleton } from '../components/ui/Skeletons';
-import { SectionHeading } from '../components/ui/SectionHeading';
 import { useAsync } from '../hooks/useAsync';
+import { advertisementsApi } from '../services/advertisements';
 import { api } from '../services/api';
-import { cx } from '../lib/utils';
-import type { ProductTag } from '../types';
 
-const TABS: { key: ProductTag; label: string }[] = [
-  { key: 'featured', label: 'Featured' },
-  { key: 'latest', label: 'Latest' },
-  { key: 'best-seller', label: 'Best Seller' },
-];
+const PAGE_SIZE = 12;
 
+/**
+ * Storefront home: advertiser slides (when any are live) above the
+ * vendor product grid.
+ *
+ * The catalog API only returns PUBLISHED products from ACTIVE vendors,
+ * so every card below is a real vendor product — no hero, promo,
+ * category or other editorial content is rendered here. Advertisements
+ * are fetched separately and render nothing while none are live, so
+ * they never displace the products.
+ */
 export function HomePage() {
-  const [tab, setTab] = useState<ProductTag>('featured');
-  const collections = useAsync(() => api.getProducts({ tag: tab }), [tab]);
-  const bestSellers = useAsync(
-    () => api.getProducts({ tag: 'best-seller', sort: 'rating' }),
-    [],
-  );
+  const [visible, setVisible] = useState(PAGE_SIZE);
+  const products = useAsync(() => api.getProducts({}), []);
+  const ads = useAsync(() => advertisementsApi.publicList(), []);
+
+  const items = products.data ?? [];
+  const shown = items.slice(0, visible);
+  const hasMore = items.length > visible;
+
+  useEffect(() => {
+    setVisible(PAGE_SIZE);
+  }, [products.data]);
 
   return (
     <>
-      <HeroCarousel />
-      <PromoTiles />
-      <PromoBanner />
-
-      {/* Shop collections — tabbed carousel */}
-      <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6">
-        <SectionHeading eyebrow="Our picks" title="Shop collections" />
-        <div className="mb-5 flex flex-wrap gap-2">
-          {TABS.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setTab(t.key)}
-              className={cx(
-                'rounded-full px-4 py-2 text-sm font-semibold transition',
-                tab === t.key
-                  ? 'bg-slate-900 text-white shadow-sm'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        {collections.loading ? (
-          <ProductGridSkeleton count={4} />
-        ) : (
-          <Carousel>
-            {(collections.data ?? []).map((p) => (
-              <CarouselItem key={p.id}>
-                <ProductCard product={p} />
-              </CarouselItem>
-            ))}
-          </Carousel>
+      <AdCarousel ads={ads.data ?? []} />
+    <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <div className="flex items-center gap-3">
+        <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Products</h1>
+        {!products.loading && !products.error && (
+          <span className="text-sm text-slate-500">
+            {items.length} product{items.length === 1 ? '' : 's'}
+          </span>
         )}
-      </section>
-
-      {/* Shop by category */}
-      <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6">
-        <SectionHeading
-          eyebrow="Browse"
-          title="Shop by category"
-          action={{ label: 'View all', to: '/shop' }}
-        />
-        <CategoryGrid />
-      </section>
-
-      {/* Best sellers */}
-      <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6">
-        <SectionHeading
-          eyebrow="Top rated"
-          title="Best sellers"
-          action={{ label: 'View all', to: '/shop?tag=best-seller&sort=rating' }}
-        />
-        {bestSellers.loading ? (
-          <ProductGridSkeleton count={4} />
-        ) : (
-          <Carousel>
-            {(bestSellers.data ?? []).map((p) => (
-              <CarouselItem key={p.id}>
-                <ProductCard product={p} />
-              </CarouselItem>
-            ))}
-          </Carousel>
-        )}
-      </section>
-
-      <div className="pt-14">
-        <SellerBanner />
       </div>
 
-      <div className="h-8" />
+      <div className="mt-6">
+        {products.loading ? (
+          <ProductGridSkeleton count={8} />
+        ) : products.error ? (
+          <div className="flex flex-col items-center justify-center px-6 py-20 text-center">
+            <p className="text-sm text-slate-500">Products could not be loaded.</p>
+            <button
+              type="button"
+              onClick={() => products.reload()}
+              className="mt-4 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
+            >
+              Try again
+            </button>
+          </div>
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon={SearchX}
+            title="No products yet"
+            text="Products from vendors will appear here once vendors publish them."
+          />
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+              {shown.map((p) => (
+                <ProductCard key={p.id} product={p} />
+              ))}
+            </div>
+            {hasMore && (
+              <div className="mt-10 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setVisible((v) => v + PAGE_SIZE)}
+                  className="rounded-lg border border-slate-300 bg-white px-8 py-3 text-sm font-semibold text-slate-800 transition hover:border-emerald-600 hover:text-emerald-700"
+                >
+                  Load more ({items.length - visible} remaining)
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </section>
     </>
   );
 }

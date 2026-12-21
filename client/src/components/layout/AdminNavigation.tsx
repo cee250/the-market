@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { Boxes, CircleDollarSign, LayoutDashboard, Package, Settings, Shield, Store } from 'lucide-react';
+import { Boxes, CircleDollarSign, LayoutDashboard, Megaphone, Package, Settings, Shield, Store } from 'lucide-react';
 
 export function AdminNavigation({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
@@ -8,6 +8,7 @@ export function AdminNavigation({ children }: { children: ReactNode }) {
     { href: '/admin', label: 'Overview', icon: LayoutDashboard },
     { href: '/admin/vendors', label: 'Vendor operations', icon: Store },
     { href: '/admin/payments', label: 'Payments', icon: CircleDollarSign },
+    { href: '/admin/advertisements', label: 'Advertisements', icon: Megaphone },
     { href: '/admin/categories', label: 'Catalog', icon: Package },
     { href: '/admin/packages', label: 'Packages', icon: Boxes },
   ];

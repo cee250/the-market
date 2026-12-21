@@ -5,7 +5,6 @@ import { Layout } from './components/layout/Layout';
 const CartPage = lazy(() => import('./pages/CartPage').then((m) => ({ default: m.CartPage })));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage').then((m) => ({ default: m.CheckoutPage })));
 const ComparePage = lazy(() => import('./pages/ComparePage').then((m) => ({ default: m.ComparePage })));
-const HelpPage = lazy(() => import('./pages/HelpPage').then((m) => ({ default: m.HelpPage })));
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
 const ListingPage = lazy(() => import('./pages/ListingPage').then((m) => ({ default: m.ListingPage })));
 const CustomerLoginPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.CustomerLoginPage })));
@@ -23,6 +22,7 @@ const VendorPendingPage = lazy(() => import('./pages/VendorPendingPage').then((m
 const VendorPaymentPage = lazy(() => import('./pages/VendorPaymentPage').then((m) => ({ default: m.VendorPaymentPage })));
 const AdminLoginPage = lazy(() => import('./pages/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })));
 const AdminPaymentsPage = lazy(() => import('./pages/AdminPaymentsPage').then((m) => ({ default: m.AdminPaymentsPage })));
+const AdminAdvertisementsPage = lazy(() => import('./pages/AdminAdvertisementsPage').then((m) => ({ default: m.AdminAdvertisementsPage })));
 const AdminVendorsPage = lazy(() => import('./pages/AdminVendorsPage').then((m) => ({ default: m.AdminVendorsPage })));
 const AdminPackagesPage = lazy(() => import('./pages/AdminPackagesPage').then((m) => ({ default: m.AdminPackagesPage })));
 const VendorEntitlementPage = lazy(() => import('./pages/VendorEntitlementPage').then((m) => ({ default: m.VendorEntitlementPage })));
@@ -69,6 +69,7 @@ export default function App() {
             <Route path="/vendor/pending" element={<VendorPendingPage />} />
             <Route path="/vendor/payment" element={<VendorPaymentPage />} />
             <Route path="/admin/payments" element={<AdminPaymentsPage />} />
+            <Route path="/admin/advertisements" element={<AdminAdvertisementsPage />} />
             <Route path="/admin/vendors" element={<AdminVendorsPage />} />
             <Route path="/admin/packages" element={<AdminPackagesPage />} />
             <Route path="/vendor/entitlement" element={<VendorEntitlementPage />} />
@@ -85,7 +86,6 @@ export default function App() {
             <Route path="/admin/moderation" element={<AdminModerationPage />} />
             <Route path="/password-reset" element={<PasswordResetPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
-            <Route path="/help" element={<HelpPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>
