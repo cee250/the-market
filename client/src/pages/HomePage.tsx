@@ -1,23 +1,29 @@
 import { useEffect, useState } from 'react';
 import { SearchX } from 'lucide-react';
+import { AdCarousel } from '../components/ads/AdCarousel';
 import { ProductCard } from '../components/product/ProductCard';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ProductGridSkeleton } from '../components/ui/Skeletons';
 import { useAsync } from '../hooks/useAsync';
+import { advertisementsApi } from '../services/advertisements';
 import { api } from '../services/api';
 
 const PAGE_SIZE = 12;
 
 /**
- * Storefront home: vendor products only.
+ * Storefront home: advertiser slides (when any are live) above the
+ * vendor product grid.
  *
  * The catalog API only returns PUBLISHED products from ACTIVE vendors,
  * so every card below is a real vendor product — no hero, promo,
- * category or other editorial content is rendered here.
+ * category or other editorial content is rendered here. Advertisements
+ * are fetched separately and render nothing while none are live, so
+ * they never displace the products.
  */
 export function HomePage() {
   const [visible, setVisible] = useState(PAGE_SIZE);
   const products = useAsync(() => api.getProducts({}), []);
+  const ads = useAsync(() => advertisementsApi.publicList(), []);
 
   const items = products.data ?? [];
   const shown = items.slice(0, visible);
@@ -28,6 +34,8 @@ export function HomePage() {
   }, [products.data]);
 
   return (
+    <>
+      <AdCarousel ads={ads.data ?? []} />
     <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
       <div className="flex items-center gap-3">
         <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Products</h1>
@@ -80,5 +88,6 @@ export function HomePage() {
         )}
       </div>
     </section>
+    </>
   );
 }

@@ -22,6 +22,7 @@ const VendorPendingPage = lazy(() => import('./pages/VendorPendingPage').then((m
 const VendorPaymentPage = lazy(() => import('./pages/VendorPaymentPage').then((m) => ({ default: m.VendorPaymentPage })));
 const AdminLoginPage = lazy(() => import('./pages/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })));
 const AdminPaymentsPage = lazy(() => import('./pages/AdminPaymentsPage').then((m) => ({ default: m.AdminPaymentsPage })));
+const AdminAdvertisementsPage = lazy(() => import('./pages/AdminAdvertisementsPage').then((m) => ({ default: m.AdminAdvertisementsPage })));
 const AdminVendorsPage = lazy(() => import('./pages/AdminVendorsPage').then((m) => ({ default: m.AdminVendorsPage })));
 const AdminPackagesPage = lazy(() => import('./pages/AdminPackagesPage').then((m) => ({ default: m.AdminPackagesPage })));
 const VendorEntitlementPage = lazy(() => import('./pages/VendorEntitlementPage').then((m) => ({ default: m.VendorEntitlementPage })));
@@ -68,6 +69,7 @@ export default function App() {
             <Route path="/vendor/pending" element={<VendorPendingPage />} />
             <Route path="/vendor/payment" element={<VendorPaymentPage />} />
             <Route path="/admin/payments" element={<AdminPaymentsPage />} />
+            <Route path="/admin/advertisements" element={<AdminAdvertisementsPage />} />
             <Route path="/admin/vendors" element={<AdminVendorsPage />} />
             <Route path="/admin/packages" element={<AdminPackagesPage />} />
             <Route path="/vendor/entitlement" element={<VendorEntitlementPage />} />
