@@ -12,6 +12,15 @@
       content="Market — shop fashion, electronics, home, beauty and more. Fast delivery, secure payments and 24/7 support."
     />
     <meta name="theme-color" content="#059669" />
+    <script>
+      try {
+        var storedTheme = localStorage.getItem('market-theme');
+        if (storedTheme === 'dark' || (!storedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add('dark');
+          document.documentElement.style.colorScheme = 'dark';
+        }
+      } catch (e) {}
+    </script>
     <title>Market — Online Shopping</title>
   </head>
   <body>

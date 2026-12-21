@@ -23,6 +23,7 @@ import { useClickOutside } from '../../hooks/useClickOutside';
 import { useAsync } from '../../hooks/useAsync';
 import { notificationsApi } from '../../services/notifications';
 import { Drawer } from '../ui/Drawer';
+import { ThemeToggle } from '../ui/ThemeToggle';
 import { SearchBar } from './SearchBar';
 
 function Badge({ count }: { count: number }) {
@@ -91,6 +92,7 @@ export function Header() {
               <Store size={16} />
               <span>Register as Vendor</span>
             </Link>
+            <ThemeToggle />
             <Link
               to="/compare"
               className="relative hidden rounded-lg p-2 text-slate-600 transition hover:bg-slate-100 hover:text-emerald-700 sm:block"
