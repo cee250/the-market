@@ -78,6 +78,10 @@ export class AdvertisementsService {
 
   /** Slides currently eligible for the storefront: switched on and not past their end date. */
   async listPublic(): Promise<PublicAdvertisementDto[]> {
+    return this.guardMissingTable(() => this.listPublicRows());
+  }
+
+  private async listPublicRows(): Promise<PublicAdvertisementDto[]> {
     const rows = (await this.db
       .connection('advertisements')
       .where({ is_active: true })
@@ -95,6 +99,10 @@ export class AdvertisementsService {
 
   /** Every placement for the admin console, including expired and unpaid ones. */
   async listAdmin(admin: AuthUser): Promise<AdvertisementDto[]> {
+    return this.guardMissingTable(() => this.listAdminRows(admin));
+  }
+
+  private async listAdminRows(admin: AuthUser): Promise<AdvertisementDto[]> {
     this.assertAdmin(admin);
     const rows = (await this.db
       .connection('advertisements')
@@ -103,6 +111,10 @@ export class AdvertisementsService {
   }
 
   async create(admin: AuthUser, input: AdvertisementInput): Promise<AdvertisementDto> {
+    return this.guardMissingTable(() => this.createRow(admin, input));
+  }
+
+  private async createRow(admin: AuthUser, input: AdvertisementInput): Promise<AdvertisementDto> {
     this.assertAdmin(admin);
     const data = this.validateCreate(input);
     if (data.sortOrder === undefined) {
@@ -121,6 +133,10 @@ export class AdvertisementsService {
    * Only fields present in the input are changed.
    */
   async update(admin: AuthUser, id: string, input: AdvertisementUpdateInput): Promise<AdvertisementDto> {
+    return this.guardMissingTable(() => this.updateRow(admin, id, input));
+  }
+
+  private async updateRow(admin: AuthUser, id: string, input: AdvertisementUpdateInput): Promise<AdvertisementDto> {
     this.assertAdmin(admin);
     const existing = await this.db.connection('advertisements').where({ id }).first();
     if (!existing) throw new NotFoundException('Advertisement not found');
@@ -144,6 +160,10 @@ export class AdvertisementsService {
   }
 
   async remove(admin: AuthUser, id: string): Promise<{ deleted: true }> {
+    return this.guardMissingTable(() => this.removeRow(admin, id));
+  }
+
+  private async removeRow(admin: AuthUser, id: string): Promise<{ deleted: true }> {
     this.assertAdmin(admin);
     const existing = await this.db.connection('advertisements').where({ id }).first();
     if (!existing) throw new NotFoundException('Advertisement not found');
@@ -205,6 +225,23 @@ export class AdvertisementsService {
       createdAt: new Date(row.created_at).toISOString(),
       updatedAt: new Date(row.updated_at).toISOString(),
     };
+  }
+
+  /**
+   * A deployment that has the new code but has not run migrations yet
+   * fails every query with Postgres 42P01 (relation does not exist),
+   * which Nest otherwise surfaces as a bare "Internal server error".
+   * Translate that one error into an actionable message.
+   */
+  private async guardMissingTable<T>(run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (error) {
+      if ((error as { code?: string })?.code === '42P01') {
+        throw new ServiceUnavailableException('The advertisements table is missing on this API — run database migrations (npm run db:migrate -w server), then reload.');
+      }
+      throw error;
+    }
   }
 
   private assertAdmin(user: AuthUser) {
