@@ -1,9 +1,29 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuthUser } from '../auth/auth.service';
 import { DatabaseService } from '../database/database.service';
 import { advertisementPaymentStatus, type AdvertisementPaymentStatus } from './advertisement-payment';
+
+export interface UploadedImage {
+  buffer: Buffer;
+  mimetype: string;
+}
+
+const LOCAL_IMAGE_EXTENSIONS: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/avif': 'avif',
+};
+
+/** server/uploads/advertisements — kept in step with the static mount in main.ts. */
+export function advertisementsUploadsDir() {
+  return join(__dirname, '..', '..', 'uploads', 'advertisements');
+}
 
 export interface AdvertisementInput {
   advertiserName: string;
@@ -183,6 +203,24 @@ export class AdvertisementsService {
     const serialized = `folder=${folder}&timestamp=${timestamp}`;
     const signature = createHash('sha1').update(`${serialized}${this.config.get<string>('CLOUDINARY_API_SECRET')}`).digest('hex');
     return { cloudName, apiKey, timestamp, folder, signature, uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/image/upload` };
+  }
+
+  /**
+   * Fallback picture storage for deployments without Cloudinary
+   * (local/preview): files land in server/uploads/advertisements and
+   * are served by the API at /api/uploads/advertisements/<file>.
+   * Production should configure Cloudinary for persistent storage.
+   */
+  async uploadLocalImage(admin: AuthUser, file?: UploadedImage) {
+    this.assertAdmin(admin);
+    if (!file?.buffer?.length) throw new BadRequestException('No image file was provided');
+    const extension = LOCAL_IMAGE_EXTENSIONS[file.mimetype];
+    if (!extension) throw new BadRequestException('Only JPG, PNG, WebP, GIF or AVIF images are supported');
+    const dir = advertisementsUploadsDir();
+    await mkdir(dir, { recursive: true });
+    const filename = `${randomUUID()}.${extension}`;
+    await writeFile(join(dir, filename), file.buffer);
+    return { url: `/api/uploads/advertisements/${filename}` };
   }
 
   private validateCreate(input: AdvertisementInput) {
