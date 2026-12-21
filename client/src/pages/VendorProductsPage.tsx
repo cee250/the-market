@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ImageIcon, PackagePlus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { productsApi, type Category, type Product } from '../services/products';
+import { packagesApi, type Entitlement } from '../services/packages';
 import { ProductEditModal } from '../components/vendor/ProductEditModal';
 
 const MAX_IMAGES = 8;
@@ -33,11 +34,18 @@ export function VendorProductsPage() {
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
+  const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
 
-  const load = () => Promise.all([productsApi.mine(), productsApi.categories()]).then(([items, nextCategories]) => { setProducts(items); setCategories(nextCategories); }).catch((err) => setError(err instanceof Error ? err.message : 'Unable to load products'));
+  const load = () => Promise.all([productsApi.mine(), productsApi.categories(), packagesApi.entitlement().catch(() => null)]).then(([items, nextCategories, nextEntitlement]) => { setProducts(items); setCategories(nextCategories); setEntitlement(nextEntitlement); }).catch((err) => setError(err instanceof Error ? err.message : 'Unable to load products'));
   useEffect(() => { if (user?.role === 'VENDOR') void load(); }, [user?.role]);
 
   const selectedCategory = categories.find((category) => category.id === categoryId);
+  const totalProducts = products.length;
+  const publishedProducts = products.filter((product) => product.status === 'PUBLISHED').length;
+  const productLimit = entitlement?.productLimit ?? null;
+  const remainingProducts = productLimit !== null ? Math.max(0, productLimit - totalProducts) : null;
+  const atProductLimit = productLimit !== null && totalProducts >= productLimit;
+  const overPublishedLimit = productLimit !== null && publishedProducts > productLimit;
   const pick = (event: ChangeEvent<HTMLInputElement>) => {
     setPendingFiles((current) => [...current, ...pickFiles(event.target.files)]);
     event.target.value = '';
@@ -102,6 +110,13 @@ export function VendorProductsPage() {
         </div>
       </div>
       {error && <p className="mt-5 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+      {entitlement && productLimit !== null && (
+        <div className={`mt-5 rounded-lg p-3 text-sm ${overPublishedLimit || atProductLimit ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-800'}`}>
+          <p><span className="font-semibold">{entitlement.packageName} package:</span> {totalProducts} of {productLimit} products used{remainingProducts !== null ? ` · ${remainingProducts} remaining` : ''} ({publishedProducts} live on the storefront).</p>
+          {overPublishedLimit && <p className="mt-1">Your live products exceed your current package limit. They stay on the website, but you cannot publish more until you are back under the limit — unpublish or delete some products, or contact Market to upgrade your package.</p>}
+          {atProductLimit && !overPublishedLimit && <p className="mt-1">You have reached your package maximum. Delete a product to add another, or contact Market to upgrade your package.</p>}
+        </div>
+      )}
       <form onSubmit={create} className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="sm:col-span-2">
@@ -146,8 +161,8 @@ export function VendorProductsPage() {
           )}
         </div>
         <div className="mt-4 flex flex-wrap gap-3">
-          <button disabled={busy} className="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{busy ? 'Saving…' : 'Add draft product'}</button>
-          <span className="self-center text-xs text-slate-400">Saving as a draft keeps it off the storefront until you publish.</span>
+          <button disabled={busy || atProductLimit} className="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{busy ? 'Saving…' : 'Add draft product'}</button>
+          <span className="self-center text-xs text-slate-400">{atProductLimit ? 'Package maximum reached — delete a product or upgrade your package to add more.' : 'Saving as a draft keeps it off the storefront until you publish.'}</span>
         </div>
       </form>
       <div className="mt-6 overflow-x-auto rounded-2xl bg-white shadow-sm">
