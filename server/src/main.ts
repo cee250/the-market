@@ -23,10 +23,16 @@ export async function createApp() {
   httpAdapter.disable('x-powered-by');
   // Locally uploaded advertisement pictures (fallback when Cloudinary is
   // not configured) are stored under server/uploads and served from here.
-  const uploadsDir = join(__dirname, '..', 'uploads');
-  mkdirSync(uploadsDir, { recursive: true });
-  httpAdapter.use('/api/uploads', expressStatic(uploadsDir));
-  httpAdapter.use('/uploads', expressStatic(uploadsDir));
+  try {
+    const uploadsDir = join(__dirname, '..', 'uploads');
+    mkdirSync(uploadsDir, { recursive: true });
+    httpAdapter.use('/api/uploads', expressStatic(uploadsDir));
+    httpAdapter.use('/uploads', expressStatic(uploadsDir));
+  } catch (error) {
+    // Serverless/read-only filesystems cannot create the directory; the
+    // Cloudinary upload path is unaffected, so just skip local serving.
+    console.warn('[api] Local uploads directory unavailable:', error instanceof Error ? error.message : error);
+  }
   if (runningInNetlify) {
     httpAdapter.use((request: Request, _response: Response, next: NextFunction) => {
       const raw = request.body;
