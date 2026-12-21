@@ -9,8 +9,11 @@ export const SITE = {
   currencySymbol: 'R₣',
   freeShippingThreshold: 25000,
   shippingFee: 1500,
-  supportPhone: '+250 788 123 456',
+  supportPhone: '+250 788 889 077',
   supportEmail: 'support@market.rw',
+  /** WhatsApp support number in international format, digits only (wa.me). */
+  whatsappNumber: '250788889077',
+  supportHours: 'Mon–Sat, 8:00 AM – 6:00 PM',
   address: 'KG 7 Avenue, Kigali, Rwanda',
 } as const;
 
