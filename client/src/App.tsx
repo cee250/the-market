@@ -5,7 +5,6 @@ import { Layout } from './components/layout/Layout';
 const CartPage = lazy(() => import('./pages/CartPage').then((m) => ({ default: m.CartPage })));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage').then((m) => ({ default: m.CheckoutPage })));
 const ComparePage = lazy(() => import('./pages/ComparePage').then((m) => ({ default: m.ComparePage })));
-const HelpPage = lazy(() => import('./pages/HelpPage').then((m) => ({ default: m.HelpPage })));
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
 const ListingPage = lazy(() => import('./pages/ListingPage').then((m) => ({ default: m.ListingPage })));
 const CustomerLoginPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.CustomerLoginPage })));
@@ -85,7 +84,6 @@ export default function App() {
             <Route path="/admin/moderation" element={<AdminModerationPage />} />
             <Route path="/password-reset" element={<PasswordResetPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
-            <Route path="/help" element={<HelpPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

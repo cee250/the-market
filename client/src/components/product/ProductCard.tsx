@@ -88,6 +88,9 @@ export function ProductCard({ product }: { product: Product }) {
           <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-slate-900 transition group-hover:text-emerald-700">
             {product.name}
           </h3>
+          {product.vendorName && (
+            <span className="text-xs text-slate-500">{product.vendorName}</span>
+          )}
           <Price value={product.price} original={product.originalPrice} size="sm" className="mt-1" />
           <RatingStars value={product.rating} count={product.reviewCount} size={13} className="mt-0.5" />
         </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeftRight,
   Bell,
@@ -21,9 +21,7 @@ import { useToast } from '../../context/ToastContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import { useAsync } from '../../hooks/useAsync';
-import { api } from '../../services/api';
 import { notificationsApi } from '../../services/notifications';
-import { cx, formatPrice } from '../../lib/utils';
 import { Drawer } from '../ui/Drawer';
 import { SearchBar } from './SearchBar';
 
@@ -39,13 +37,7 @@ function Badge({ count }: { count: number }) {
   );
 }
 
-const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  cx(
-    'whitespace-nowrap text-sm transition hover:text-emerald-700',
-    isActive ? 'font-semibold text-emerald-700' : 'text-slate-600',
-  );
-
-export function Header({ hideCategoryNav = false }: { hideCategoryNav?: boolean }) {
+export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const navigate = useNavigate();
@@ -56,8 +48,6 @@ export function Header({ hideCategoryNav = false }: { hideCategoryNav?: boolean 
   const { count: compareCount } = useCompare();
   const { user, logout } = useAuth();
   const { toast } = useToast();
-  const categories = useAsync(() => api.getCategories(), []);
-  const categoryItems = categories.data ?? [];
   const notifications = useAsync(() => (user ? notificationsApi.list() : Promise.resolve({ items: [], unreadCount: 0 })), [user?.id]);
 
   const closeMobile = () => setMobileOpen(false);
@@ -212,52 +202,12 @@ export function Header({ hideCategoryNav = false }: { hideCategoryNav?: boolean 
           <SearchBar onNavigate={closeMobile} />
         </div>
 
-        {/* Category nav (desktop) — omitted on dedicated sign-in pages */}
-        {!hideCategoryNav && (
-          <nav className="hidden border-t border-slate-100 lg:block" aria-label="Categories">
-            <div className="mx-auto flex max-w-7xl items-center gap-7 px-6 py-2.5">
-              <NavLink to="/shop" end className={navLinkClass}>
-                All Products
-              </NavLink>
-              {categoryItems.map((c) => (
-                <NavLink key={c.slug} to={`/category/${c.slug}`} className={navLinkClass}>
-                  {c.shortName}
-                </NavLink>
-              ))}
-            </div>
-          </nav>
-        )}
       </div>
 
       {/* Mobile menu */}
       <Drawer open={mobileOpen} onClose={closeMobile} title="Menu">
         <nav className="flex flex-col" aria-label="Mobile">
-          {!hideCategoryNav && (
-            <>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Shop
-              </p>
-              <Link
-                to="/shop"
-                onClick={closeMobile}
-                className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-              >
-                All Products
-              </Link>
-              {categoryItems.map((c) => (
-                <Link
-                  key={c.slug}
-                  to={`/category/${c.slug}`}
-                  onClick={closeMobile}
-                  className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                >
-                  {c.shortName}
-                </Link>
-              ))}
-            </>
-          )}
-
-          <p className="mb-2 mt-6 text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
             Account
           </p>
           <Link
@@ -280,13 +230,6 @@ export function Header({ hideCategoryNav = false }: { hideCategoryNav?: boolean 
             className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
           >
             Compare
-          </Link>
-          <Link
-            to="/help"
-            onClick={closeMobile}
-            className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-          >
-            Help & FAQ
           </Link>
           <Link
             to="/register/vendor"

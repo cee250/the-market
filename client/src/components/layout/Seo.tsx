@@ -3,8 +3,8 @@ import { useLocation } from 'react-router-dom';
 import { SITE } from '../../config/site';
 
 const BASE_TITLE = 'Market — Online Shopping';
-const BASE_DESCRIPTION = 'Market is Rwanda’s multi-vendor marketplace for fashion, electronics, home, beauty and more.';
-const PUBLIC_PATHS = ['/','/shop','/help'];
+const BASE_DESCRIPTION = 'Browse products from Market vendors.';
+const PUBLIC_PATHS = ['/','/shop'];
 
 function label(value: string) { return decodeURIComponent(value).replace(/[-_]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()); }
 
